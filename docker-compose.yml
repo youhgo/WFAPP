@@ -109,6 +109,11 @@ services:
     environment:
       CELERY_BROKER_URL: ${REDIS_URL}
       CELERY_RESULT_BACKEND: ${REDIS_URL}
+      LLM_BASE_URL: ${LLM_BASE_URL:-}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_MODEL: ${LLM_MODEL:-}
+      LLM_FAST_MODEL: ${LLM_FAST_MODEL:-}
+      LLM_TIMEOUT: ${LLM_TIMEOUT:-120}
 
       ELK_HOST: ${ELK_HOST}
       ELK_PORT: ${ELK_PORT}
@@ -176,11 +181,43 @@ services:
     environment:
       CELERY_BROKER_URL: ${REDIS_URL}
       CELERY_RESULT_BACKEND: ${REDIS_URL}
+      LLM_BASE_URL: ${LLM_BASE_URL:-}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_MODEL: ${LLM_MODEL:-}
+      LLM_FAST_MODEL: ${LLM_FAST_MODEL:-}
+      LLM_TIMEOUT: ${LLM_TIMEOUT:-120}
     depends_on:
       - redis
       - wapp_worker
     networks:
       - wappNet
+
+  wapp_ai:
+    restart: always
+    user: "${UID:-1001}:${GID:-1001}"
+    container_name: "wapp_ai"
+    image: wapp-ai
+    build:
+      context: ./AIEngine
+      dockerfile: Dockerfile
+    env_file:
+      - .env
+    environment:
+      CELERY_BROKER_URL: ${REDIS_URL}
+      CELERY_RESULT_BACKEND: ${REDIS_URL}
+      LLM_BASE_URL: ${LLM_BASE_URL:-}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_MODEL: ${LLM_MODEL:-}
+      LLM_FAST_MODEL: ${LLM_FAST_MODEL:-}
+      LLM_TIMEOUT: ${LLM_TIMEOUT:-120}
+    volumes:
+      - ${SHARED_FOLDER_PATH}:/python-docker/shared_files/
+      - ./AIEngine:/python-docker
+    depends_on:
+      - redis
+    networks:
+      - wappNet
+      - shared_sec_net
 
 networks:
   wappNet:

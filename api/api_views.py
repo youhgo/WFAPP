@@ -674,3 +674,131 @@ def set_ogre_yaml_plugins():
         fcntl.flock(f, fcntl.LOCK_UN)
         
     return jsonify({"status": "OK"})
+
+
+@wapp_api.route('/api/ai/cases', methods=['GET'])
+@login_required
+def list_ai_cases():
+    cases = []
+    if os.path.exists(WORKING_FOLDER_PATH):
+        for case_name in sorted(os.listdir(WORKING_FOLDER_PATH)):
+            if case_name == "execution_logs":
+                continue
+            case_path = os.path.join(WORKING_FOLDER_PATH, case_name)
+            if not os.path.isdir(case_path):
+                continue
+            machines = []
+            for m_folder in sorted(os.listdir(case_path), reverse=True):
+                m_path = os.path.join(case_path, m_folder)
+                if not os.path.isdir(m_path):
+                    continue
+                parsed_human = os.path.join(m_path, "parsed", "parsed_for_human")
+                if not os.path.isdir(parsed_human):
+                    continue
+                report_md = os.path.join(m_path, "parsed", "ai_report", "dfir_ai_report.md")
+                machines.append({
+                    "machineFolder": m_folder,
+                    "hasReport": os.path.exists(report_md),
+                })
+            if machines:
+                cases.append({"caseName": case_name, "machines": machines})
+    llm_configured = bool(
+        os.environ.get("LLM_BASE_URL", "").strip()
+        and os.environ.get("LLM_MODEL", "").strip()
+    )
+    return jsonify({"status": "OK", "llm_configured": llm_configured, "cases": cases})
+
+
+@wapp_api.route('/api/ai/analyze', methods=['POST'])
+@login_required
+def trigger_ai_analysis():
+    data = request.get_json() or {}
+    case_name = (data.get("caseName") or "").strip()
+    machine_folder = (data.get("machineFolder") or "").strip()
+    analyst_prompt = (data.get("analystPrompt") or "").strip()
+
+    if not case_name:
+        return jsonify({"error": "caseName is required"}), 400
+
+    payload = {
+        "caseName": case_name,
+        "machineFolder": machine_folder,
+        "analystPrompt": analyst_prompt,
+    }
+    task = celery.send_task("ai.analyze_machine", args=[payload], queue="ai")
+    return jsonify({"status": "queued", "taskId": str(task.id)}), 202
+
+
+@wapp_api.route('/api/ai/report', methods=['GET'])
+@login_required
+def get_ai_report():
+    task_id = request.args.get("taskId", "").strip()
+    case_name = request.args.get("caseName", "").strip()
+    machine_folder = request.args.get("machineFolder", "").strip()
+
+    if task_id:
+        res = celery.AsyncResult(task_id)
+        if not res.ready():
+            return jsonify({"status": res.state, "ready": False})
+        result_data = res.result if isinstance(res.result, dict) else {}
+        if result_data.get("status") == "failed":
+            return jsonify({"status": "failed", "ready": True, "error": result_data.get("error", "Unknown error")}), 500
+        md_path = result_data.get("report_md_path")
+        if md_path and os.path.exists(md_path):
+            with open(md_path, "r", encoding="utf-8") as f:
+                return jsonify({"status": "finished", "ready": True, "report": f.read()})
+
+    if case_name and machine_folder:
+        safe_case = os.path.basename(case_name)
+        safe_machine = os.path.basename(machine_folder)
+        md_path = os.path.join(WORKING_FOLDER_PATH, safe_case, safe_machine, "parsed", "ai_report", "dfir_ai_report.md")
+        if os.path.exists(md_path):
+            with open(md_path, "r", encoding="utf-8") as f:
+                return jsonify({"status": "finished", "ready": True, "report": f.read()})
+
+    return jsonify({"status": "not_found", "ready": False}), 404
+
+
+@wapp_api.route('/api/ai/chat', methods=['POST'])
+@login_required
+def post_ai_chat():
+    data = request.get_json() or {}
+    case_name = (data.get("caseName") or "").strip()
+    machine_folder = (data.get("machineFolder") or "").strip()
+    message = (data.get("message") or "").strip()
+    history = data.get("history") or []
+
+    if not case_name or not message:
+        return jsonify({"error": "caseName and message are required"}), 400
+
+    payload = {
+        "caseName": case_name,
+        "machineFolder": machine_folder,
+        "message": message,
+        "history": history,
+    }
+    task = celery.send_task("ai.chat_machine", args=[payload], queue="ai")
+    return jsonify({"status": "queued", "taskId": str(task.id)}), 202
+
+
+@wapp_api.route('/api/ai/chat', methods=['GET'])
+@login_required
+def get_ai_chat():
+    task_id = request.args.get("taskId", "").strip()
+    if not task_id:
+        return jsonify({"error": "taskId is required"}), 400
+
+    res = celery.AsyncResult(task_id)
+    if not res.ready():
+        return jsonify({"status": res.state, "ready": False})
+
+    result_data = res.result if isinstance(res.result, dict) else {}
+    if result_data.get("status") == "failed":
+        return jsonify({"status": "failed", "ready": True, "error": result_data.get("error", "Unknown error")}), 500
+
+    return jsonify({
+        "status": "finished",
+        "ready": True,
+        "reply": result_data.get("reply", ""),
+        "tools_used": result_data.get("tools_used", []),
+    })

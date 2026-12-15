@@ -42,12 +42,21 @@
           >
             Linux (UAC)
           </button>
+          <button
+            type="button"
+            @click="activeTab = 'ai'"
+            class="tab-btn"
+            :class="{ active: activeTab === 'ai' }"
+          >
+            AI Analyst (DFIR)
+          </button>
         </div>
 
         <!-- Formulaire actif -->
         <transition name="fade" mode="out-in">
           <OgreUploadForm v-if="activeTab === 'ogre'" @upload-success="refreshTasks" />
-          <LinuxUploadForm v-else @upload-success="refreshTasks" />
+          <LinuxUploadForm v-else-if="activeTab === 'linux'" @upload-success="refreshTasks" />
+          <AiAnalysisPanel v-else />
         </transition>
       </section>
 
@@ -73,6 +82,7 @@
 import { ref } from 'vue'
 import OgreUploadForm from '../components/OgreUploadForm.vue'
 import LinuxUploadForm from '../components/LinuxUploadForm.vue'
+import AiAnalysisPanel from '../components/AiAnalysisPanel.vue'
 import RunningTasks from '../components/RunningTasks.vue'
 
 const tasksRef = ref(null)
