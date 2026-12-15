@@ -123,12 +123,12 @@ transforms:
     source: |
       raw_msg = string!(.message)
       # Skip UAC CSV header or non-pipe-delimited (Ogre) lines
-      if starts_with(raw_msg, "DATE|TIME|") || !contains(raw_msg, "|") {
+      if starts_with(raw_msg, "DATE|TIME|") || starts_with(raw_msg, "timestamp|timestamp_meaning") || !contains(raw_msg, "|") {
         abort
       }
 
       row, csv_err = parse_csv(raw_msg, delimiter: "|")
-      if csv_err != null || length(row) < 6 {
+      if csv_err != null || length(row) < 5 {
         abort
       }
 
@@ -144,17 +144,41 @@ transforms:
 
       case_sanitized = replace(downcase(case_raw), r'[^a-z0-9_-]', "_")
       machine_sanitized = replace(downcase(machine_raw), r'[^a-z0-9_-]', "_")
-      target_index = "wapp_" + case_sanitized + "_" + machine_sanitized + "_timeline"
+      target_index = "lapp_" + case_sanitized + "_" + machine_sanitized + "_timeline"
 
-      date_str = string(row[0]) ?? ""
-      time_str = string(row[1]) ?? ""
-      ts_meaning = string(row[2]) ?? ""
-      data_type = string(row[3]) ?? ""
-      related_user = string(row[4]) ?? ""
-      description = string(row[5]) ?? ""
+      col0 = string(row[0]) ?? ""
+      ts_iso = ""
+      ts_meaning = ""
+      data_type = ""
+      related_user = ""
+      description = ""
       additional_description = ""
-      if length(row) > 6 {
-        additional_description = string(row[6]) ?? ""
+
+      if contains(col0, " ") {
+        # Legacy 6-column format: YYYY-MM-DD HH:MM:SS|meaning|data_type|user|desc|add_desc
+        ts_iso = replace(col0, " ", "T") + "Z"
+        ts_meaning = string(row[1]) ?? ""
+        data_type = string(row[2]) ?? ""
+        related_user = string(row[3]) ?? ""
+        description = string(row[4]) ?? ""
+        if length(row) > 5 {
+          additional_description = string(row[5]) ?? ""
+        }
+      } else {
+        # 7-column format: DATE|TIME|meaning|data_type|user|desc|add_desc
+        col1 = string(row[1]) ?? ""
+        if col0 != "" && col1 != "" {
+          ts_iso = col0 + "T" + col1 + "Z"
+        }
+        ts_meaning = string(row[2]) ?? ""
+        data_type = string(row[3]) ?? ""
+        related_user = string(row[4]) ?? ""
+        if length(row) > 5 {
+          description = string(row[5]) ?? ""
+        }
+        if length(row) > 6 {
+          additional_description = string(row[6]) ?? ""
+        }
       }
 
       doc = {
@@ -175,8 +199,13 @@ transforms:
         "_target_index": target_index
       }
 
-      if date_str != "" && time_str != "" {
-        doc."@timestamp" = date_str + "T" + time_str + "Z"
+      if ts_iso != "" {
+        parsed_ts, ts_err = parse_timestamp(ts_iso, format: "%Y-%m-%dT%H:%M:%SZ")
+        if ts_err == null {
+          doc."@timestamp" = format_timestamp!(parsed_ts, format: "%Y-%m-%dT%H:%M:%SZ")
+        } else {
+          doc."@timestamp" = ts_iso
+        }
       }
 
       . = doc
