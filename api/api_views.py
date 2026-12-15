@@ -366,6 +366,24 @@ def download_dfir_orc_wmemory():
         print(f"Error during download: {e}", file=sys.stderr)
         abort(500, description="Internal Server Error during download.")
 
+
+@wapp_api.route('/api/download/uac')
+@login_required
+def download_uac_collector():
+    try:
+        uac_path = os.path.join(RESOURCES_FOLDER_PATH, "config_uac")
+        print("Trying to send:", os.path.join(uac_path, 'uac.zip'), file=sys.stderr)
+        return send_from_directory(
+            directory=uac_path,
+            path="uac.zip",
+            as_attachment=True
+        )
+    except FileNotFoundError:
+        abort(404, description="uac.zip not found in resources folder.")
+    except Exception as e:
+        print(f"Error during download: {e}", file=sys.stderr)
+        abort(500, description="Internal Server Error during download.")
+
 @wapp_api.route('/api/binaries/info', methods=['GET'])
 @login_required
 def get_binaries_info():
@@ -396,6 +414,15 @@ def get_binaries_info():
             "description": "Configuration intégrant l'acquisition complète de la mémoire vive (RAM) à chaud ainsi que les artefacts système vitaux.",
             "download_url": "/api/download/dfir-orc-wmem",
             "subfolder": "config_wmemory"
+        },
+        {
+            "id": "uac",
+            "name": "UAC (Linux / Unix)",
+            "filename": "uac.zip",
+            "profile": "Linux / Unix Triage",
+            "description": "Collecteur Unix-like Artifacts Collector (UAC) pour la collecte forensique à chaud sur systèmes Linux/Unix.",
+            "download_url": "/api/download/uac",
+            "subfolder": "config_uac"
         }
     ]
     for b in binaries:

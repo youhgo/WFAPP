@@ -8,10 +8,10 @@
             <svg class="header-icon text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
             </svg>
-            Binaires & Agents DFIR-ORC
+            Binaires &amp; Collecteurs DFIR (ORC / UAC)
           </h1>
           <p class="text-muted mt-1">
-            Téléchargez les exécutables DFIR-ORC (x64) pré-packagés et configurés selon vos scénarios d'intervention.
+            Téléchargez les collecteurs DFIR-ORC (Windows x64) et UAC (Linux / Unix) pré-packagés selon vos scénarios d'intervention.
           </p>
         </div>
         <div class="d-flex align-center gap-2">
@@ -185,6 +185,55 @@
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
             </svg>
             {{ downloadingId === 'wmem' ? 'Téléchargement...' : 'Télécharger (.exe)' }}
+          </button>
+        </div>
+      </div>
+
+      <!-- 4. UAC (Linux / Unix) -->
+      <div class="glass-panel binary-card d-flex flex-col">
+        <div class="card-top p-4 flex-1">
+          <div class="d-flex justify-between align-start mb-3">
+            <div class="binary-icon-box icon-classic">
+              <svg class="w-6 h-6 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 9l3 3-3 3m5 0h3M5 20h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+              </svg>
+            </div>
+            <span class="badge badge-indigo">Linux / Unix</span>
+          </div>
+
+          <h3 class="text-xl font-bold text-white mb-1">UAC Collector</h3>
+          <p class="text-xs font-mono text-indigo-300 mb-3">uac.zip</p>
+          <p class="text-sm text-slate-300 mb-4 leading-relaxed">
+            Unix-like Artifacts Collector (UAC) pour la collecte forensique sans agent sur Linux, macOS, ESXi et systèmes Unix.
+          </p>
+
+          <!-- Feature Tags -->
+          <div class="tags-container mb-4">
+            <span class="tag-pill">Bodyfile</span>
+            <span class="tag-pill">Live Response</span>
+            <span class="tag-pill">/var/log</span>
+            <span class="tag-pill">Persistance</span>
+            <span class="tag-pill">Shell History</span>
+          </div>
+        </div>
+
+        <div class="card-bottom p-4 border-t bg-slate-900/40">
+          <div class="d-flex justify-between align-center text-xs text-muted mb-3">
+            <span>Taille : <strong class="text-white">{{ getBinarySize('uac', '72.25 Mo') }}</strong></span>
+            <span>OS : <strong class="text-white">Linux / Unix</strong></span>
+          </div>
+          <button
+            @click="downloadBinary('/api/download/uac', 'uac.zip', 'uac')"
+            class="btn btn-primary w-full"
+            :disabled="downloadingId === 'uac'"
+          >
+            <svg v-if="downloadingId !== 'uac'" class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+            </svg>
+            <svg v-else class="w-4 h-4 mr-2 animate-spin" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
+            {{ downloadingId === 'uac' ? 'Téléchargement...' : 'Télécharger (.zip)' }}
           </button>
         </div>
       </div>
