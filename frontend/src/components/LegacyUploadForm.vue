@@ -303,6 +303,7 @@ const sortPipelines = (pipelines) => {
   Object.keys(modulesByCategory).forEach(k => modulesByCategory[k] = [])
   
   pipelines.forEach(mod => {
+    if (mod.os === 'linux') return
     const isChecked = !["restore", "rename_from_orc", "elk", "plaso2elk"].includes(mod.name)
     selectedModules[mod.name] = isChecked
 

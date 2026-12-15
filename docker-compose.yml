@@ -62,6 +62,7 @@ services:
       - ${SHARED_FOLDER_PATH}:/python-docker/shared_files/
       - ./api/db:/python-docker/db
       - ./APPEngine/WAPP_MODULE:/python-docker/WAPP_MODULE
+      - ./APPEngine/LAPP_MODULE:/python-docker/LAPP_MODULE
     environment:
       - FLASK_APP=wapp_server:create_app
       - FLASK_ENV=development
@@ -134,6 +135,7 @@ services:
     volumes:
       - ${SHARED_FOLDER_PATH}:/python-docker/shared_files/
       - ./APPEngine/WAPP_MODULE:/python-docker/WAPP_MODULE
+      - ./APPEngine/LAPP_MODULE:/python-docker/LAPP_MODULE
     depends_on:
       - redis
     networks:
@@ -166,6 +168,7 @@ services:
     volumes:
       - ${SHARED_FOLDER_PATH}:/python-docker/shared_files/
       - ./APPEngine/WAPP_MODULE:/python-docker/WAPP_MODULE
+      - ./APPEngine/LAPP_MODULE:/python-docker/LAPP_MODULE
       - ./APPEngine/bulk_ingest.py:/python-docker/bulk_ingest.py:ro
     env_file:
       - .env

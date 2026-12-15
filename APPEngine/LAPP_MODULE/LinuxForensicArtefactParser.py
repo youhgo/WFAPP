@@ -1,22 +1,31 @@
 #!/usr/bin/python3
 import argparse
+import shutil
 import time
-from datetime import datetime, timedelta
-import os
-import sys
-import traceback
+from datetime import datetime
+from pathlib import Path
 
-# Imports des classes métiers
-from .classes.LappContext import LappContext
 from .classes.Extractor import ArchiveExtractor
+from .classes.LappContext import LappContext
 from .modules.dispatcher import ArtefactDispatcher
+from .postprocessors.UacTimelineBuilder import UacTimelineBuilder
+
 
 class LinuxForensicArtefactParser:
-    """Orchestrateur Principal de LAPP."""
+    """Orchestrateur Principal de LAPP (Linux / UAC)."""
 
-    def __init__(self, path_to_archive, output_directory, case_name, is_uac=True, machine_name="", separator='|',
-                 main_id="", artefact_config=None, main_config=None) -> None:
-
+    def __init__(
+        self,
+        path_to_archive,
+        output_directory,
+        case_name,
+        is_uac=True,
+        machine_name="",
+        separator="|",
+        main_id="",
+        artefact_config=None,
+        main_config=None,
+    ) -> None:
         self.ascii_art_lapp = r"""
             ██╗       █████╗  ██████╗ ██████╗ 
             ██║      ██╔══██╗ ██╔══██╗██╔══██╗
@@ -27,95 +36,107 @@ class LinuxForensicArtefactParser:
     
             Linux Forensic Artefact Parser Project
             """
-
         print(self.ascii_art_lapp)
         self.is_uac = is_uac
 
-            # Initialisation du contexte global (qui gère l'arborescence et les configs)
-        self.ctx = LappContext(path_to_archive, output_directory, case_name, machine_name, separator, main_id,
-                                   artefact_config, main_config)
+        self.ctx = LappContext(
+            path_to_archive,
+            output_directory,
+            case_name,
+            machine_name,
+            separator,
+            main_id,
+            artefact_config,
+            main_config,
+        )
         self.logger = self.ctx.logger
 
+    def extract(self) -> Path:
+        archive_path = Path(self.ctx.path_to_archive)
+        if archive_path.is_dir():
+            self.logger.info(f"[EXTRACTING] Input is already a directory: {archive_path}", header="INFO")
+            return archive_path
 
-    def extract(self):
-        extraction_successful = False
         try:
-            # Utilisation de l'extracteur générique
             extractor = ArchiveExtractor(str(self.ctx.extracted_main_dir), self.logger)
             self.logger.info("[EXTRACTING] archives", header="START")
-
-            archive_path = str(self.ctx.path_to_archive)
-            self.logger.info("[EXTRACTING] Got Archive {}".format(archive_path), header="INFO")
-
-            # La méthode run() de l'extracteur se charge du nettoyage de nom et de la récursivité
-            self.logger.info("[EXTRACTING] {}".format(archive_path), header="START")
-            extractor.run(archive_path)
-            
-            extraction_successful = True
+            self.logger.info(f"[EXTRACTING] Got Archive {archive_path}", header="INFO")
+            extractor.run(str(archive_path))
             self.logger.info("[EXTRACTING] archives", header="FINISHED")
+            return self.ctx.extracted_main_dir
         except Exception as e:
-            self.logger.error("[EXTRACTING] Error: {}".format(e), header="ERROR")
-
-        if not extraction_successful:
-            exit(1)
-
+            self.logger.error(f"[EXTRACTING] Error: {e}", header="ERROR")
+            raise RuntimeError(f"Extraction failed for {archive_path}: {e}") from e
 
     def do_wazuh(self):
         self.logger.info("[LAPP][WAZUH]", header="START", indentation=1)
-        # TODO: Pipeline Wazuh
         self.logger.info("[LAPP][WAZUH] Pipeline à développer...", header="INFO", indentation=1)
         self.logger.info("[LAPP][WAZUH]", header="FINISHED", indentation=1)
 
+    def _copy_live_response(self, target_dir: Path):
+        """Copy UAC live_response directory into parsed/live_response if present."""
+        dest_dir = self.ctx.parsed_dir / "live_response"
+        found = False
+        for candidate in target_dir.rglob("live_response"):
+            if candidate.is_dir():
+                shutil.copytree(candidate, dest_dir, dirs_exist_ok=True, symlinks=True)
+                found = True
+                self.logger.info(f"[LAPP][COPY] Dossier live_response copié vers {dest_dir}", header="INFO", indentation=1)
+        if not found:
+            self.logger.info("[LAPP][COPY] Aucun dossier live_response trouvé.", header="INFO", indentation=1)
+
     def do(self):
         """Le Chef d'Orchestre principal."""
-        
-        # 1. Extraction de l'archive
-        self.extract()
+        target_dir = self.extract()
+
+        self._copy_live_response(target_dir)
 
         dispatcher = ArtefactDispatcher(self.ctx)
-        dispatcher.run_discovery(self.ctx.extracted_main_dir)
+        dispatcher.run_discovery(target_dir)
+
+        if self.ctx.main_config.get("uac_timeline", True):
+            self.logger.info("[LAPP][TIMELINE] Génération de la timeline unifiée...", header="START", indentation=1)
+            UacTimelineBuilder(self.ctx).build()
 
         if self.ctx.main_config.get("wazuh", False):
             self.do_wazuh()
-            
+
         self.logger.info("[LAPP] Fin de l'exécution.", header="FINISHED")
 
 
 def parse_args():
-    argument_parser = argparse.ArgumentParser(description='Solution to parse UAC/Linux archives')
-    argument_parser.add_argument('-a', '--archive', action="store", required=False, dest="archive", default=False,
-                                 help="path to the linux archive")
-    argument_parser.add_argument("-o", "--output", action="store", required=True, dest="output_dir", default=False,
-                                 help="dest where the result will be written")
-    argument_parser.add_argument("-c", "--casename", action="store", required=True, dest="case_name", default=None,
-                                 help="name of the case u working on")
-    argument_parser.add_argument("-s", "--separator", action="store", required=False, dest="separator", default="|",
-                                 help="separator that will be used on csv files")
-    argument_parser.add_argument("-m", "--machine_name", action="store", required=False, dest="machine_name",
-                                 metavar="name of the machine", help="name of the machine")
+    argument_parser = argparse.ArgumentParser(description="Solution to parse UAC/Linux archives")
+    argument_parser.add_argument(
+        "-a", "--archive", action="store", required=True, dest="archive", help="path to the linux archive or directory"
+    )
+    argument_parser.add_argument(
+        "-o", "--output", action="store", required=True, dest="output_dir", help="dest where the result will be written"
+    )
+    argument_parser.add_argument(
+        "-c", "--casename", action="store", required=True, dest="case_name", help="name of the case u working on"
+    )
+    argument_parser.add_argument(
+        "-s", "--separator", action="store", required=False, dest="separator", default="|", help="csv separator"
+    )
+    argument_parser.add_argument(
+        "-m", "--machine_name", action="store", required=False, dest="machine_name", default="", help="machine name"
+    )
     return argument_parser
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     parser = parse_args()
     args = parser.parse_args()
 
     start_time = time.time()
-    now = datetime.now()
-    print("Started at {}:".format(now.strftime('%m/%d/%Y, %H:%M:%S')))
+    print(f"Started at {datetime.now().strftime('%m/%d/%Y, %H:%M:%S')}")
 
-    if args.archive:
-        app = LinuxForensicArtefactParser(
-            path_to_archive=args.archive,
-            output_directory=args.output_dir,
-            case_name=args.case_name,
-            machine_name=args.machine_name,
-            separator=args.separator
-        )
-        app.do()
-    else:
-        print(parser.print_help())
-        exit(1)
-
-    time_in_sec = time.time() - start_time
-    print("Finished in {} ".format(timedelta(seconds=time_in_sec)))
+    app = LinuxForensicArtefactParser(
+        path_to_archive=args.archive,
+        output_directory=args.output_dir,
+        case_name=args.case_name,
+        machine_name=args.machine_name,
+        separator=args.separator,
+    )
+    app.do()
+    print(f"Finished in {time.time() - start_time:.2f}s")

@@ -50,8 +50,7 @@ def parse_archive(content, file_name):
 
     try:
         main_id = parse_archive.request.id
-        if content.get("archiveType", "") == "UAC":
-            #return {"taskId": "{}".format(parse_archive.request.id), "WokerStatus": "Failled", "Message": "UAC parser is not available for now"}
+        if content.get("archiveType", "") in ("UAC", "Linux"):
             return parse_uac(main_id, content, file_name)
         else:
             return parse_orc(main_id, content, file_name)
@@ -136,13 +135,19 @@ def parse_uac(main_id, content, file_name):
         archive_path = os.path.join(source_folder, file_name)
         case_name = content.get("caseName", "")
         machine_name = content.get("machineName", "No_Name")
+        parser_config = content.get("parser_config", None)
+        artefact_config = content.get("artefact_config", None)
 
-        lapp_parser = LinuxForensicArtefactParser(path_to_archive=archive_path,
-                                                  output_directory=WORKING_FOLDER_PATH,
-                                                  case_name=case_name,
-                                                  machine_name=machine_name,
-                                                  separator="|",
-                                                  main_id=main_id)
+        lapp_parser = LinuxForensicArtefactParser(
+            path_to_archive=archive_path,
+            output_directory=WORKING_FOLDER_PATH,
+            case_name=case_name,
+            machine_name=machine_name,
+            separator="|",
+            main_id=main_id,
+            artefact_config=artefact_config,
+            main_config=parser_config,
+        )
 
         lapp_parser.do()
 

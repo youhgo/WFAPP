@@ -40,11 +40,19 @@
           >
             Legacy (Raw Files)
           </button>
+          <button 
+            @click="activeTab = 'linux'" 
+            class="tab-btn flex-1 py-2 rounded-md font-bold transition-all"
+            :class="activeTab === 'linux' ? 'bg-indigo-600 text-white shadow-md' : 'text-muted hover:bg-slate-800'"
+          >
+            Linux (UAC)
+          </button>
         </div>
 
         <!-- Dynamic Form -->
         <transition name="fade" mode="out-in">
           <OgreUploadForm v-if="activeTab === 'ogre'" @upload-success="refreshTasks" />
+          <LinuxUploadForm v-else-if="activeTab === 'linux'" @upload-success="refreshTasks" />
           <LegacyUploadForm v-else @upload-success="refreshTasks" />
         </transition>
       </section>
@@ -68,6 +76,7 @@
 import { ref } from 'vue'
 import OgreUploadForm from '../components/OgreUploadForm.vue'
 import LegacyUploadForm from '../components/LegacyUploadForm.vue'
+import LinuxUploadForm from '../components/LinuxUploadForm.vue'
 import RunningTasks from '../components/RunningTasks.vue'
 
 const tasksRef = ref(null)

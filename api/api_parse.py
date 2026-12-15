@@ -20,7 +20,7 @@ os.makedirs(WORKING_FOLDER_PATH, exist_ok=True)
 os.makedirs(LOG_FOLDER_PATH, exist_ok=True)
 
 # Allowed extensions (additional security)
-ALLOWED_EXTENSIONS = {'.zip', '.7z', '.tar', '.gz', '.json'}
+ALLOWED_EXTENSIONS = {'.zip', '.7z', '.tar', '.gz', '.tgz', '.xz', '.bz2', '.json'}
 
 @parse_api.route('/upload_orc_bits', methods=['POST', 'BITS_POST'])
 def upload_orc_bits():
@@ -196,4 +196,9 @@ def parse_ogre():
 @parse_api.route('/parse_legacy', methods=['POST'])
 @login_required
 def parse_legacy():
+    return _process_upload(is_ogre_mode=False)
+
+@parse_api.route('/parse_uac', methods=['POST'])
+@login_required
+def parse_uac():
     return _process_upload(is_ogre_mode=False)

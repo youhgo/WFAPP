@@ -520,14 +520,17 @@ def extract_plugin_info(file_path):
 @wapp_api.route('/api/pipelines', methods=['GET'])
 @login_required
 def get_pipelines():
-    dirs = [
-        "/python-docker/WAPP_MODULE/preprocessors",
-        "/python-docker/WAPP_MODULE/modules",
-        "/python-docker/WAPP_MODULE/postprocessors"
+    base_app_engine = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "APPEngine"))
+    scan_targets = [
+        ("windows", "/python-docker/WAPP_MODULE/preprocessors", os.path.join(base_app_engine, "WAPP_MODULE", "preprocessors")),
+        ("windows", "/python-docker/WAPP_MODULE/modules", os.path.join(base_app_engine, "WAPP_MODULE", "modules")),
+        ("windows", "/python-docker/WAPP_MODULE/postprocessors", os.path.join(base_app_engine, "WAPP_MODULE", "postprocessors")),
+        ("linux", "/python-docker/LAPP_MODULE/modules", os.path.join(base_app_engine, "LAPP_MODULE", "modules")),
     ]
     pipelines = []
-    
-    for d in dirs:
+
+    for os_target, docker_dir, local_dir in scan_targets:
+        d = docker_dir if os.path.exists(docker_dir) else local_dir
         try:
             if os.path.exists(d):
                 for root, _, files in os.walk(d):
@@ -536,10 +539,22 @@ def get_pipelines():
                             file_path = os.path.join(root, file_name)
                             info = extract_plugin_info(file_path)
                             if info:
+                                info["os"] = os_target
                                 pipelines.append(info)
         except Exception as e:
             print(f"Error scanning directory {d}: {e}", file=sys.stderr)
-            
+
+    # Expose LAPP unified timeline postprocessor for the Linux/UAC UI
+    pipelines.append({
+        "name": "uac_timeline",
+        "description": "Builds a unified chronologically sorted timeline (parsed/timeline/<machine>.timeline.csv) from all timestamped UAC artifacts.",
+        "recommended": True,
+        "importance": "Highly recommended",
+        "speed": "Fast",
+        "type": "postprocessor",
+        "os": "linux",
+    })
+
     return jsonify({"status": "OK", "pipelines": pipelines})
 
 

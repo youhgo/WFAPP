@@ -1,24 +1,30 @@
 import json
-import os
 from datetime import datetime
 from pathlib import Path
 
-# Import direct de la classe LoggerManager depuis le même dossier
 from .LoggerManager import LoggerManager
 
 
 class LappContext:
-    """Stocke la configuration globale, le logger et les chemins d'exécution."""
+    """Stocke la configuration globale, le logger et les chemins d'exécution pour LAPP."""
 
-    def __init__(self, path_to_archive, output_directory, case_name, machine_name, separator, main_id, artefact_config,
-                 main_config):
+    def __init__(
+        self,
+        path_to_archive,
+        output_directory,
+        case_name,
+        machine_name,
+        separator,
+        main_id,
+        artefact_config,
+        main_config,
+    ):
         self.path_to_archive = Path(path_to_archive)
         self.output_directory = Path(output_directory)
         self.case_name = case_name
         self.machine_name = machine_name or "no_name"
         self.separator = separator
         self.main_id = main_id or self.machine_name
-
 
         # Dates & Dossiers de base
         self.current_date = datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%S")
@@ -44,21 +50,34 @@ class LappContext:
         # Création de l'arborescence
         self._init_directories()
 
-        # Configurations
-        self.artefact_config = self._load_config(artefact_config,
-                                                 "/python-docker/LAPP_MODULE/config/artefact_name_config.json",
-                                                 self._get_default_artefact_config(), "[ARTEFACT][CONFIG]")
-        self.main_config = self._load_config(main_config, "/python-docker/LAPP_MODULE/config/parser_config.json",
-                                             self._get_default_main_config(), "[PARSER][CONFIG]")
+        module_config_dir = Path(__file__).resolve().parent.parent / "config"
+        self.artefact_config = self._load_config(
+            artefact_config,
+            module_config_dir / "artefact_name_config.json",
+            self._get_default_artefact_config(),
+            "[ARTEFACT][CONFIG]",
+        )
+        self.main_config = self._load_config(
+            main_config,
+            module_config_dir / "parser_config.json",
+            self._get_default_main_config(),
+            "[PARSER][CONFIG]",
+        )
 
-        # Wazuh & SystemInfo
+        # Wazuh / SIEM & SystemInfo
         self.wazuh_importer_file_config = {"files": []}
+        self.siem_ingestion_files = []
         self.system_info = {}
 
     def _init_directories(self):
         dirs_to_create = [
-            self.case_work_dir, self.machine_working_folder_path, self.extracted_main_dir,
-            self.extracted_dir, self.parsed_dir, self.result_parsed_dir
+            self.case_work_dir,
+            self.machine_working_folder_path,
+            self.extracted_main_dir,
+            self.extracted_dir,
+            self.parsed_dir,
+            self.result_parsed_dir,
+            self.timeline_dir,
         ]
         for d in dirs_to_create:
             d.mkdir(parents=True, exist_ok=True)
@@ -68,46 +87,33 @@ class LappContext:
             self.logger.info(f"{log_header} Custom config loaded", header="INFO")
             return custom_config
         try:
-            with open(file_path, "r") as f:
+            with open(file_path, "r", encoding="utf-8") as f:
                 self.logger.info(f"{log_header} Loading config from {file_path}", header="INFO")
                 return json.load(f)
         except Exception:
-            self.logger.error(f"{log_header} Error loading config, using embedded fallback", header="ERROR")
+            self.logger.warning(f"{log_header} Error loading config from {file_path}, using embedded fallback", header="WARNING")
             return default_config
 
     def _get_default_artefact_config(self):
         return {
             "artefacts": {
-                "system": {
-                    "system_info": ["Systeminfo.csv"]
-                },
-                "network": {
-                    "tcpvcon": ["Tcpvcon.txt"],
-                    "arp_cache": ["arp_cache.txt"]
-                },
-                "process": {
-                    "process1": ["process1.csv", "processes1.csv"]
-                },
-                "event_logs": {
-                    "access": ["access.*.log"]
-                },
-                "disk": {
-                    "bodyfile": ["bodyfile.txt"],
-                    "VSS_List": ["VSS_list.csv"]
-                },
-                "browsers": {
-                    "browser_history": [".*.sqlite"]
-                },
-                "others": {
-                    "event_consumer": ["EventConsumer.txt"]
-                },
-                "scripts": {
-                    "bat": [
-                        ".*.sh"
-                    ]
+                "bodyfile": {
+                    "bodyfile": [r"^bodyfile\.txt$"]
                 }
             }
         }
 
     def _get_default_main_config(self):
-        return { "disk": 1, "wazuh": 0, "log": 1, "network": 1, "process": 1, "system_info": 1, "webHistory": 1, "user_history": 1}
+        return {
+            "bodyfile": 1,
+            "uac_systeminfo": 1,
+            "uac_process": 1,
+            "uac_network": 1,
+            "uac_history": 1,
+            "uac_logs": 1,
+            "uac_persistence": 1,
+            "uac_packages": 1,
+            "uac_timeline": 1,
+            "wazuh": 0,
+            "elk": 0,
+        }
