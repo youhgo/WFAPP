@@ -52,18 +52,18 @@
             </div>
           </div>
 
-          <!-- Post-processing -->
+          <!-- Post-processing & SIEM -->
           <div class="module-card">
             <div class="module-card-header">
-              <h4 class="module-category-title">2. Timeline &amp; Output</h4>
+              <h4 class="module-category-title">2. Timeline &amp; SIEM</h4>
             </div>
             <div class="module-list custom-scrollbar">
-              <div v-for="mod in postModules" :key="mod.name" class="module-item">
+              <div v-for="mod in postModules" :key="mod.name" class="module-item" :class="{ 'disabled-item': isModuleDisabled(mod.name) }">
                 <label :for="'uac-' + mod.name" class="truncate flex-1 m-0 text-sm font-medium cursor-pointer" :title="mod.description">
                   {{ formatName(mod.name) }}
                 </label>
                 <label class="switch shrink-0">
-                  <input type="checkbox" :id="'uac-' + mod.name" v-model="selectedModules[mod.name]" />
+                  <input type="checkbox" :id="'uac-' + mod.name" v-model="selectedModules[mod.name]" :disabled="isModuleDisabled(mod.name)" />
                   <span class="slider"></span>
                 </label>
               </div>
@@ -117,7 +117,7 @@
 </template>
 
 <script setup>
-import { ref, reactive, onMounted } from 'vue'
+import { ref, reactive, onMounted, watch } from 'vue'
 
 const emit = defineEmits(['upload-success'])
 
@@ -144,19 +144,32 @@ const FALLBACK_LINUX_PIPELINES = [
   { name: 'uac_logs', description: 'Parses /var/log (auth.log, syslog, kern.log, dpkg, apt, wtmp/btmp, etc.).', type: 'pipeline', recommended: true },
   { name: 'uac_persistence', description: 'Parses systemd units/timers, cron jobs, SUID/SGID, and capabilities.', type: 'pipeline', recommended: true },
   { name: 'uac_packages', description: 'Parses dpkg, snap, pip packages and Docker containers/images.', type: 'pipeline', recommended: false },
-  { name: 'uac_timeline', description: 'Builds a unified chronologically sorted timeline CSV.', type: 'postprocessor', recommended: true }
+  { name: 'uac_timeline', description: 'Builds a unified chronologically sorted timeline CSV.', type: 'postprocessor', recommended: true },
+  { name: 'siem_timeline', description: 'Exports the unified UAC timeline as *.timeline.csv for Vector/SIEM ingestion.', type: 'export', recommended: false }
 ]
 
 const formatName = (name) => {
+  if (name === 'siem_timeline') return 'Send Timeline to SIEM'
   return name.replace(/^uac_/, '').replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())
 }
+
+const isModuleDisabled = (moduleName) => {
+  if (moduleName === 'siem_timeline') return !selectedModules['uac_timeline']
+  return false
+}
+
+watch(() => selectedModules['uac_timeline'], (newVal) => {
+  if (!newVal) {
+    selectedModules['siem_timeline'] = false
+  }
+})
 
 const populateModules = (linuxPlugins) => {
   parsingModules.value = []
   postModules.value = []
   linuxPlugins.forEach(mod => {
     selectedModules[mod.name] = mod.recommended !== false
-    if (mod.type === 'postprocessor') {
+    if (mod.type === 'postprocessor' || mod.type === 'export') {
       postModules.value.push(mod)
     } else {
       parsingModules.value.push(mod)
@@ -311,6 +324,8 @@ onMounted(() => {
 .module-list { display: flex; flex-direction: column; gap: 0.5rem; max-height: 290px; overflow-y: auto; }
 .module-item { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.55rem 0.8rem; border-radius: 0.5rem; border: 1px solid transparent; transition: all 0.2s; }
 .module-item:hover { background: rgba(148, 163, 184, 0.08); border-color: rgba(51, 65, 85, 0.35); }
+.module-item.disabled-item { opacity: 0.4; }
+.module-item.disabled-item label { cursor: not-allowed; }
 .action-btn { background: transparent; border: none; cursor: pointer; font-size: 0.8rem; font-weight: 600; padding: 0.25rem 0.5rem; }
 .dropzone { border: 2px dashed rgba(148, 163, 184, 0.35); border-radius: 0.75rem; padding: 2rem 1.5rem; text-align: center; cursor: pointer; transition: all 0.2s; }
 .dropzone-active, .dropzone:hover { border-color: #6366f1; background: rgba(99, 102, 241, 0.08); }

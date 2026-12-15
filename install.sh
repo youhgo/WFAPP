@@ -103,26 +103,35 @@ WAPP_HOST=${WAPP_HOST_INPUT:-wapp.localhost}
 DEFAULT_SHARED_PATH="${TARGET_HOME}/Documents/shared_results"
 read -p "Enter Shared Folder Path for Results (Default: $DEFAULT_SHARED_PATH): " SHARED_PATH_INPUT
 SHARED_PATH=${SHARED_PATH_INPUT:-$DEFAULT_SHARED_PATH}
+SHARED_PATH="${SHARED_PATH/#\~/$TARGET_HOME}"
+SHARED_PATH=$(realpath -m "$SHARED_PATH" 2>/dev/null || echo "$SHARED_PATH")
+
+DEFAULT_BULK_PATH="${SHARED_PATH}/bulk_ingest"
+read -p "Enter Bulk Ingest Folder Path (Default: $DEFAULT_BULK_PATH): " BULK_PATH_INPUT
+BULK_HOST_PATH=${BULK_PATH_INPUT:-$DEFAULT_BULK_PATH}
+BULK_HOST_PATH="${BULK_HOST_PATH/#\~/$TARGET_HOME}"
+BULK_HOST_PATH=$(realpath -m "$BULK_HOST_PATH" 2>/dev/null || echo "$BULK_HOST_PATH")
 
 read -p "Enter number of parallel workers (Default: 1): " WORKER_COUNT_INPUT
 WORKER_COUNT=${WORKER_COUNT_INPUT:-1}
 
 # Create required directories with safe permissions
-mkdir -p "$SHARED_PATH" "$SHARED_PATH/redis_db" "$SHARED_PATH/bulk_ingest" api/db
+mkdir -p "$SHARED_PATH" "$SHARED_PATH/redis_db" "$SHARED_PATH/depot" "$SHARED_PATH/work" "$BULK_HOST_PATH" api/db
 
-# Function to update or append variables in .env
+# Function to update or append variables in .env (handles whitespace around '=' and '&' safely)
 update_env() {
     local key=$1
     local value=$2
-    if grep -q "^${key}=" .env; then
-        sed -i "s|^${key}=.*|${key}=${value}|" .env
-    else
-        echo "${key}=${value}" >> .env
-    fi
+    local tmp_env
+    tmp_env=$(mktemp)
+    grep -v -E "^${key}[[:space:]]*=" .env > "$tmp_env" || true
+    printf '%s=%s\n' "$key" "$value" >> "$tmp_env"
+    mv "$tmp_env" .env
 }
 
 update_env "WAPP_API_HOST" "$WAPP_HOST"
 update_env "SHARED_FOLDER_PATH" "$SHARED_PATH"
+update_env "BULK_HOST_PATH" "$BULK_HOST_PATH"
 update_env "BULK_DEPOT_FOLDER_PATH" "\"/python-docker/shared_files/bulk_ingest\""
 update_env "BULK_WATCHER_ENABLED" "true"
 update_env "BULK_SCAN_INTERVAL" "15"
@@ -133,8 +142,8 @@ update_env "UID" "$TARGET_UID"
 update_env "GID" "$TARGET_GID"
 
 # Fix volume permissions for containers running with TARGET_UID:TARGET_GID
-chown -R "$TARGET_UID:$TARGET_GID" "$SHARED_PATH" api/db 2>/dev/null || true
-chmod -R 775 "$SHARED_PATH" api/db 2>/dev/null || true
+chown -R "$TARGET_UID:$TARGET_GID" "$SHARED_PATH" "$BULK_HOST_PATH" api/db 2>/dev/null || true
+chmod -R 775 "$SHARED_PATH" "$BULK_HOST_PATH" api/db 2>/dev/null || true
 
 # Generate a random SECRET_KEY if it's default or missing
 if grep -q 'SECRET_KEY="very long random string"' .env || ! grep -q "^SECRET_KEY=" .env; then
@@ -189,6 +198,7 @@ echo -e "  Username: ${YELLOW}${ADMIN_USER}${NC}"
 echo -e "  Password: ${YELLOW}${ADMIN_PASS}${NC}"
 echo -e "API Endpoint: ${YELLOW}https://${WAPP_HOST}/api/${NC}"
 echo -e "Your results will be saved in: ${YELLOW}${SHARED_PATH}${NC}"
+echo -e "Bulk ingest drop folder:     ${YELLOW}${BULK_HOST_PATH}${NC}"
 echo ""
 echo -e "${CYAN}Management CLI available:${NC}"
 echo -e "  Check status:   ${GREEN}./wfapp.sh status${NC}"

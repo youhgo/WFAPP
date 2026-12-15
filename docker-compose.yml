@@ -134,6 +134,7 @@ services:
 
     volumes:
       - ${SHARED_FOLDER_PATH}:/python-docker/shared_files/
+      - ${BULK_HOST_PATH:-${SHARED_FOLDER_PATH}/bulk_ingest}:/python-docker/shared_files/bulk_ingest
       - ./APPEngine/WAPP_MODULE:/python-docker/WAPP_MODULE
       - ./APPEngine/LAPP_MODULE:/python-docker/LAPP_MODULE
     depends_on:
@@ -167,6 +168,7 @@ services:
     command: ["python3", "-u", "/python-docker/bulk_ingest.py", "--watch"]
     volumes:
       - ${SHARED_FOLDER_PATH}:/python-docker/shared_files/
+      - ${BULK_HOST_PATH:-${SHARED_FOLDER_PATH}/bulk_ingest}:/python-docker/shared_files/bulk_ingest
       - ./APPEngine/WAPP_MODULE:/python-docker/WAPP_MODULE
       - ./APPEngine/LAPP_MODULE:/python-docker/LAPP_MODULE
       - ./APPEngine/bulk_ingest.py:/python-docker/bulk_ingest.py:ro
@@ -177,6 +179,7 @@ services:
       CELERY_RESULT_BACKEND: ${REDIS_URL}
     depends_on:
       - redis
+      - wapp_worker
     networks:
       - wappNet
 

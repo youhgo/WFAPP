@@ -114,6 +114,7 @@ class LappContext:
             "uac_persistence": 1,
             "uac_packages": 1,
             "uac_timeline": 1,
+            "siem_timeline": 0,
             "wazuh": 0,
             "elk": 0,
         }

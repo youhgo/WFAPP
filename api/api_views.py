@@ -571,14 +571,23 @@ def get_pipelines():
         except Exception as e:
             print(f"Error scanning directory {d}: {e}", file=sys.stderr)
 
-    # Expose LAPP unified timeline postprocessor for the Linux/UAC UI
+    # Expose LAPP unified timeline & SIEM export toggles for the Linux/UAC UI
     pipelines.append({
         "name": "uac_timeline",
-        "description": "Builds a unified chronologically sorted timeline (parsed/timeline/<machine>.timeline.csv) from all timestamped UAC artifacts.",
+        "description": "Builds a unified chronologically sorted timeline from all timestamped UAC artifacts.",
         "recommended": True,
         "importance": "Highly recommended",
         "speed": "Fast",
         "type": "postprocessor",
+        "os": "linux",
+    })
+    pipelines.append({
+        "name": "siem_timeline",
+        "description": "Exports the unified UAC timeline as *.timeline.csv so Vector streams it to the SIEM (Wazuh/ELK).",
+        "recommended": False,
+        "importance": "Optional",
+        "speed": "Fast",
+        "type": "export",
         "os": "linux",
     })
 

@@ -19,7 +19,8 @@ class UacTimelineBuilder:
     """
 
     HEADER = [
-        "timestamp",
+        "DATE",
+        "TIME",
         "timestamp_meaning",
         "data_type",
         "related_user",
@@ -34,10 +35,15 @@ class UacTimelineBuilder:
 
     def build(self) -> Optional[Path]:
         source_dir = self.context.result_parsed_dir
-        out_path = self.context.timeline_dir / f"{self.context.machine_name}.timeline.csv"
+        send_to_siem = bool(
+            self.context.main_config.get("siem_timeline", False)
+            or self.context.main_config.get("wazuh", False)
+        )
+        filename = f"{self.context.machine_name}.timeline.csv" if send_to_siem else f"{self.context.machine_name}.csv"
+        out_path = self.context.timeline_dir / filename
         out_path.parent.mkdir(parents=True, exist_ok=True)
 
-        mappers: Dict[str, Callable[[Dict[str, str]], Optional[Tuple[str, str, str, str, str, str]]]] = {
+        mappers: Dict[str, Callable[[Dict[str, str]], Optional[Tuple[str, str, str, str, str, str, str]]]] = {
             "uac_bodyfile.csv": self._map_bodyfile,
             "uac_processes.csv": self._map_process,
             "uac_shell_history.csv": self._map_shell_history,
@@ -99,13 +105,13 @@ class UacTimelineBuilder:
                 tmp_unsorted.unlink()
 
     def _sort_timeline(self, unsorted_path: Path, out_path: Path) -> None:
-        """Sort the timeline file chronologically using external sort when available, else chunked merge."""
+        """Sort the timeline file chronologically on DATE (col 1) and TIME (col 2)."""
         tmp_sorted = out_path.with_suffix(".sorted.tmp")
         try:
             env = os.environ.copy()
             env["LC_ALL"] = "C"
             subprocess.run(
-                ["sort", "-t", self.sep, "-k1,1", "-o", str(tmp_sorted), str(unsorted_path)],
+                ["sort", "-t", self.sep, "-k1,1", "-k2,2", "-o", str(tmp_sorted), str(unsorted_path)],
                 env=env,
                 check=True,
             )
@@ -122,6 +128,10 @@ class UacTimelineBuilder:
 
     def _python_external_sort(self, unsorted_path: Path, out_path: Path, chunk_size: int = 200_000) -> None:
         """Pure-Python external merge sort fallback for low memory usage."""
+        def key_fn(line: str):
+            parts = line.split(self.sep, 2)
+            return (parts[0], parts[1] if len(parts) > 1 else "")
+
         chunk_files: List[Path] = []
         try:
             with open(unsorted_path, "r", encoding="utf-8", errors="ignore") as f:
@@ -129,7 +139,7 @@ class UacTimelineBuilder:
                     lines = list(self._take(f, chunk_size))
                     if not lines:
                         break
-                    lines.sort(key=lambda l: l.split(self.sep, 1)[0])
+                    lines.sort(key=key_fn)
                     fd, tmp_name = tempfile.mkstemp(prefix="uac_tl_", suffix=".chunk", dir=str(out_path.parent))
                     os.close(fd)
                     p = Path(tmp_name)
@@ -140,7 +150,7 @@ class UacTimelineBuilder:
             try:
                 with open(out_path, "w", newline="", encoding="utf-8") as out_f:
                     csv.writer(out_f, delimiter=self.sep).writerow(self.HEADER)
-                    merged = heapq.merge(*handles, key=lambda l: l.split(self.sep, 1)[0])
+                    merged = heapq.merge(*handles, key=key_fn)
                     for line in merged:
                         out_f.write(line)
             finally:
@@ -160,19 +170,20 @@ class UacTimelineBuilder:
                 return
 
     @staticmethod
-    def _format_ts(date_str: str, time_str: str) -> Optional[str]:
+    def _format_ts(date_str: str, time_str: str) -> Optional[Tuple[str, str]]:
         d = (date_str or "").strip()
         if not _ISO_DATE_RE.match(d):
             return None
         t = (time_str or "").strip() or "00:00:00"
-        return f"{d} {t}"
+        return d, t
 
     def _map_bodyfile(self, r: Dict[str, str]):
         ts = self._format_ts(r.get("DATE", ""), r.get("TIME", ""))
         if not ts:
             return None
         return (
-            ts,
+            ts[0],
+            ts[1],
             r.get("DateType", "MACB"),
             "uac_bodyfile",
             f"uid:{r.get('UID', '')}",
@@ -185,7 +196,8 @@ class UacTimelineBuilder:
         if not ts:
             return None
         return (
-            ts,
+            ts[0],
+            ts[1],
             "Process Start",
             "uac_process",
             r.get("USER", ""),
@@ -198,7 +210,8 @@ class UacTimelineBuilder:
         if not ts:
             return None
         return (
-            ts,
+            ts[0],
+            ts[1],
             "Command Executed",
             f"uac_shell_{r.get('Shell', 'sh')}",
             r.get("User", ""),
@@ -211,7 +224,8 @@ class UacTimelineBuilder:
         if not ts:
             return None
         return (
-            ts,
+            ts[0],
+            ts[1],
             f"Auth ({r.get('EventCategory', 'other')})",
             "uac_auth_log",
             "",
@@ -224,7 +238,8 @@ class UacTimelineBuilder:
         if not ts:
             return None
         return (
-            ts,
+            ts[0],
+            ts[1],
             "Syslog Event",
             "uac_syslog",
             "",
@@ -237,7 +252,8 @@ class UacTimelineBuilder:
         if not ts:
             return None
         return (
-            ts,
+            ts[0],
+            ts[1],
             "Kernel Event",
             "uac_kern_log",
             "",
@@ -250,7 +266,8 @@ class UacTimelineBuilder:
         if not ts:
             return None
         return (
-            ts,
+            ts[0],
+            ts[1],
             f"Package {r.get('Action', '')}",
             "uac_dpkg_log",
             "",
@@ -263,7 +280,8 @@ class UacTimelineBuilder:
         if not ts:
             return None
         return (
-            ts,
+            ts[0],
+            ts[1],
             f"APT {r.get('Action', '')}",
             "uac_apt_history",
             r.get("RequestedBy", ""),
@@ -276,7 +294,8 @@ class UacTimelineBuilder:
         if not ts:
             return None
         return (
-            ts,
+            ts[0],
+            ts[1],
             f"Unattended Upgrade ({r.get('Level', '')})",
             "uac_unattended_upgrades",
             "",
@@ -289,7 +308,8 @@ class UacTimelineBuilder:
         if not ts:
             return None
         return (
-            ts,
+            ts[0],
+            ts[1],
             "Alternatives Change",
             "uac_alternatives",
             "",
@@ -302,7 +322,8 @@ class UacTimelineBuilder:
         if not ts:
             return None
         return (
-            ts,
+            ts[0],
+            ts[1],
             "Application Crash",
             "uac_apport",
             "",
@@ -315,7 +336,8 @@ class UacTimelineBuilder:
         if not ts:
             return None
         return (
-            ts,
+            ts[0],
+            ts[1],
             "CUPS Request",
             "uac_cups_access",
             r.get("User", ""),
@@ -328,7 +350,8 @@ class UacTimelineBuilder:
         if not ts:
             return None
         return (
-            ts,
+            ts[0],
+            ts[1],
             f"Cloud-Init ({r.get('Module', '')})",
             "uac_cloud_init",
             "",
@@ -341,7 +364,8 @@ class UacTimelineBuilder:
         if not ts:
             return None
         return (
-            ts,
+            ts[0],
+            ts[1],
             r.get("RecordType", "UTMP"),
             f"uac_{r.get('Source', 'wtmp')}",
             r.get("User", ""),
