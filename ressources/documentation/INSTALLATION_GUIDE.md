@@ -1,64 +1,43 @@
-# A.P.P (Artefact Parser Project) Installation Guide 
+# WFAPP Installation Guide
 
-This guide will walk you through the process of setting up APP using Docker. The installation is designed to be as simple and quick as possible.
+This guide walks through setting up WFAPP (Windows & Linux Forensic Artifacts Parser Pipeline) using Docker and Docker Compose.
 
 ---
 
 ## Prerequisites
 
-You need to have **Docker** and the **Docker Compose** plugin installed on your system.
+You need **Docker** and the **Docker Compose** plugin installed on your host.
 
-### Option 1: Using Official Guides (Recommended)
-* **Install Docker:** Follow the official guide [here](https://docs.docker.com/engine/install/).
-* **Install Docker Compose:** Follow the official guide [here](https://docs.docker.com/compose/install/).
+- **Install Docker:** [Official Docker Engine Guide](https://docs.docker.com/engine/install/)
+- **Install Docker Compose:** [Official Compose Plugin Guide](https://docs.docker.com/compose/install/)
 
-### Option 2: Quick Installation (Ubuntu / Debian)
-If you are using an Ubuntu-based distribution, run the following commands in your terminal:
-
+### Quick Installation on Ubuntu / Debian
 ```bash
-# Add Docker's official GPG key:
 sudo apt-get update
-sudo apt-get install ca-certificates curl
+sudo apt-get install -y ca-certificates curl
 sudo install -m 0755 -d /etc/apt/keyrings
 sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
 sudo chmod a+r /etc/apt/keyrings/docker.asc
 
-# Add the repository to APT sources:
 echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu $(. /etc/os-release && echo "$VERSION_CODENAME") stable" | sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
 
 sudo apt-get update
-sudo apt-get install docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+sudo apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
 ```
 
 ---
 
-## System Requirements and Resource Recommendations
+## System Requirements
 
-The resource requirements depend on whether you are running the core parsing engine or the full stack with SIEM ingestion (ELK or Wazuh), and how many parallel workers you execute.
-
-### 1. Minimal Configuration (Core Pipeline only, 1 Worker)
-Use case: Parsing archives and saving CSV or JSONL results directly to the shared directory without SIEM indexing.
-- CPU: 2 vCPUs
-- RAM: 4 GB
-- Disk: HDD or SSD (space depends on the size of the forensic archives, SSD is always preferred for timeline generation).
-
-### 2. Standard Configuration (Core Pipeline with 2-3 Workers)
-Use case: Processing multiple forensic archives in parallel.
-- CPU: 4 vCPUs
-- RAM: 8 GB
-- Disk: SSD recommended for parallel read and write operations.
-
-### 3. Full Stack Configuration (Core Pipeline with SIEM Ingestion)
-Use case: Processing archives and indexing millions of events into Elasticsearch or Wazuh Indexer.
-- CPU: 4 to 8 vCPUs (Elasticsearch indexing is highly CPU intensive).
-- RAM: 16 GB minimum (Elasticsearch and Wazuh Indexer require at least 4-8 GB of RAM allocated exclusively to the JVM heap to operate stably).
-- Disk: High-performance SSD is highly recommended (indexing operations are bottlenecked by disk IOPS).
+| Profile | Use Case | CPU | RAM | Disk |
+| :--- | :--- | :--- | :--- | :--- |
+| **Minimal (1 Worker)** | Local archive parsing to CSV/JSONL without SIEM | 2 vCPUs | 4 GB | SSD recommended |
+| **Standard (2–3 Workers)** | Concurrent parsing of multiple collections | 4 vCPUs | 8 GB | SSD recommended |
+| **Full Stack (+ SIEM)** | Parsing + Vector streaming into Wazuh Indexer / ELK | 4–8 vCPUs | 16 GB+ | Fast NVMe/SSD |
 
 ---
 
-## Downloading APP
-
-Clone the repository to your local machine using Git:
+## Downloading WFAPP
 
 ```bash
 git clone https://github.com/youhgo/WFAPP.git
@@ -69,132 +48,109 @@ cd WFAPP
 
 ## Initial Configuration
 
-To share results with other analysts (or simply access them from your host machine), you need to create a shared volume between your machine and the Docker containers.
+### Option A: Interactive Installer (Recommended)
+```bash
+sudo ./install.sh
+```
+The installer verifies Docker, sets up folder permissions (`depot/`, `work/`, `bulk_ingest/`), generates `.env` interactively, creates `shared_sec_net`, and launches the stack.
 
-1. Copy the template environment file:
+### Option B: Manual Setup
+1. Copy the environment template:
    ```bash
    cp .env.exemple .env
    ```
-2. Edit the `.env` file located at the root of the project:
-   - Set `WAPP_API_HOST` to the domain name (or `wapp.localhost`) where the application will be accessible.
-   - Set `SHARED_FOLDER_PATH` to the directory on your host machine where uploaded archives and parsed results will be stored.
-   - Set `WAPP_ADMIN_USER` / `WAPP_ADMIN_PASSWORD` (if left empty, a random password is generated on first boot).
-   - *(Optional)* Configure `WORKER_COUNT` / `WORKER_MEMORY_LIMIT` and `WAZUH_*` / `ELK_*` variables if you integrate with a SIEM via **Vector** (`wapp_vector`).
-3. Create the external Docker network used to connect workers and Vector to a containerized SIEM (if it does not already exist):
+2. Edit `.env`:
+   - `WAPP_API_HOST`: Domain/hostname for the Web UI and API (e.g. `wapp.localhost`).
+   - `SHARED_FOLDER_PATH`: Host directory where uploaded archives (`depot/`), work directories (`work/`), execution logs, and Redis persistence are stored.
+   - `BULK_HOST_PATH`: Host path for hot-folder bulk ingestion (`bulk_ingest/`).
+   - `WAPP_ADMIN_USER` / `WAPP_ADMIN_PASSWORD`: Initial Web UI administrator credentials (if omitted, a random password is generated and printed in `wapp_api` logs on first startup).
+   - `WORKER_COUNT` / `WORKER_MEMORY_LIMIT`: Worker concurrency and memory limits (default `8g`).
+   - `WAZUH_*` / `ELK_*`: Optional SIEM indexer endpoints and credentials for `wapp_vector`.
+3. Create the shared external Docker network (used for SIEM connectivity):
    ```bash
    docker network create shared_sec_net
    ```
 
-**Example `.env` overrides:**
+**Example `.env`:**
 ```env
+WAPP_API_HOST=wapp.localhost
+SHARED_FOLDER_PATH=/home/user/Documents/shared_results
+WORKER_COUNT=1
+WORKER_MEMORY_LIMIT=8g
+
 WAZUH_HOST="https://wazuh.indexer"
 WAZUH_PORT=9200
 WAZUH_USER="admin"
 WAZUH_PASSWD="SecretPassword"
-
-WAPP_API_HOST=wapp.localhost
-SHARED_FOLDER_PATH=/home/user/Documents/shared_results
-WORKER_COUNT=1
-WORKER_MEMORY_LIMIT="4g"
 ```
-> **Note:** With this configuration, all uploaded archives and results generated by APP will be stored in `/home/user/Documents/shared_results` on your host machine.
 
 ---
 
 ## Build and Run
 
-From the APP root directory (where `docker-compose.yml` is located), build and launch the stack:
-
+From the repository root:
 ```bash
 docker compose up --build -d
 ```
-*(The `-d` flag runs the containers in the background).*
 
 This starts the full stack:
 - **`wapp_traefik`**: Reverse proxy (HTTPS on port `443`).
-- **`wapp_frontend`**: Web GUI.
-- **`wapp_api`**: Flask REST API.
-- **`wapp_worker`**: Celery worker(s) running DFIR-Ogre, Plaso, and triage parsers.
-- **`wapp_watcher`**: Hot-folder watcher for automatic bulk archive ingestion (`bulk_ingest.py`).
-- **`wapp_vector`**: Vector pipeline streaming `siemIngestion` JSONL and Ogre `.timeline.csv` files to Wazuh/ELK.
+- **`wapp_frontend`**: Vue 3 Web UI (Nginx).
+- **`wapp_api`**: Flask REST API (Python 3.12).
+- **`wapp_worker`**: Celery worker(s) running **DFIR-Ogre**, Windows standalone triage parsers, and Linux **UAC** parsers (Python 3.12).
+- **`wapp_watcher`**: Hot-folder watcher (`bulk_ingest.py --watch`) for automated bulk ingestion.
+- **`wapp_vector`**: Vector log shipper streaming `siemIngestion/*.jsonl` and `timeline/*.timeline.csv` to Wazuh/Elasticsearch.
 - **`wapp_redis`**: Celery message broker and result backend.
 
-### Installation Verification
-
-Once the build and launch are complete, verify that the API is responding:
-
+### Verify Installation
 ```bash
 curl -k https://wapp.localhost/api/ | jq
-# Or if wapp.localhost is not in /etc/hosts:
+# Or without /etc/hosts entry:
 curl -k -H "Host: wapp.localhost" https://localhost/api/ | jq
 ```
 
-If the installation was successful, you will receive a response like this:
+Expected response:
 ```json
 {
- "message": "Welcome to Forensic Artefact Parser Project",
- "serveurTime": "14/08/2026 14:06:33",
- "status": "OK"
+  "message": "Welcome to Forensic Artefact Parser Project",
+  "serveurTime": "17/12/2026 14:06:33",
+  "status": "OK"
 }
 ```
 
-### Scalability
-If you want to process many archives in parallel, you can increase the number of Celery "workers" in charge of parsing:
-
+### Scaling Workers
 ```bash
 docker compose up -d --scale wapp_worker=3
 ```
-*(This will launch 3 parallel workers to parse multiple archives simultaneously).*
 
 ---
 
 ## Offline Installation (Air-Gapped Environment)
 
-If you need to deploy WFAPP on a server with no internet access, you can package the application on an internet-connected machine and transfer it.
-
-### Step 1: Create the Offline Bundle (On Connected Machine)
-
-Run the bundling script to build local images, pull external dependencies, and create a single compressed, integrity-verified package:
-
+### Step 1: Create the Offline Bundle (Connected Host)
 ```bash
 ./bundle.sh
 ```
-
-**Advanced Bundling Options:**
-- Fast bundling reusing existing local images: `./bundle.sh --skip-build --skip-pull`
-- Split archive for FAT32 USB keys (e.g., 2 GB chunks): `./bundle.sh --split 2000M`
+Useful options:
+- Reuse already built images: `./bundle.sh --skip-build --skip-pull`
+- Split into 2 GB chunks for FAT32 media: `./bundle.sh --split 2000M`
 - Custom output directory: `./bundle.sh --output-dir /media/usb`
 
-This generates `wfapp_offline.tar.gz` and its cryptographic hash `wfapp_offline.tar.gz.sha256`.
+This generates `wfapp_offline.tar.gz` and `wfapp_offline.tar.gz.sha256`.
 
-### Step 2: Transfer and Deploy (On Offline Server)
-
-1. Transfer `wfapp_offline.tar.gz` (and `.sha256`) to the target offline server.
-2. Verify integrity:
-   ```bash
-   sha256sum -c wfapp_offline.tar.gz.sha256
-   ```
-3. Extract the archive:
-   ```bash
-   tar -xzf wfapp_offline.tar.gz
-   ```
-4. Navigate to the extracted directory:
-   ```bash
-   cd wfapp_offline_dist
-   ```
-5. Run the installer script (it automatically loads `images.tar.gz`, initializes Docker networks, configures file permissions, and starts containers without requiring internet):
-   ```bash
-   sudo ./install.sh
-   ```
-
-### Step 3: Offline Stack Management
-
-A dedicated control CLI `wfapp.sh` is included in the package:
+### Step 2: Deploy on Offline Server
 ```bash
-./wfapp.sh status     # Check containers status
-./wfapp.sh verify     # Run complete system health check
-./wfapp.sh logs       # View live logs
-./wfapp.sh restart    # Restart services
-./wfapp.sh create-admin # Add or reset GUI admin accounts
+sha256sum -c wfapp_offline.tar.gz.sha256
+tar -xzf wfapp_offline.tar.gz
+cd wfapp_offline_dist
+sudo ./install.sh
 ```
 
+### Step 3: Manage the Stack (`wfapp.sh`)
+```bash
+./wfapp.sh status        # Check container status
+./wfapp.sh verify        # Run system health checks
+./wfapp.sh logs          # Tail live container logs
+./wfapp.sh restart       # Restart services
+./wfapp.sh create-admin  # Create or reset a GUI admin user
+```

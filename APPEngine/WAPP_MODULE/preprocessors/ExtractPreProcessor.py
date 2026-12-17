@@ -15,6 +15,7 @@ class ExtractPreProcessor(BasePreProcessor):
     priority = 0
     requires = []
     default_enabled = True
+    hidden = True
 
     def run(self) -> None:
         extraction_successful = False

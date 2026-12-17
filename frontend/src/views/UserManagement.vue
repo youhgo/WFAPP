@@ -8,16 +8,16 @@
             <svg class="header-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" />
             </svg>
-            Gestion des Utilisateurs & Clés API
+            User Management &amp; API Keys
           </h1>
-          <p class="text-muted mt-1">Consultez votre profil, gérez votre clé d'API personnelle et administrez les comptes d'accès.</p>
+          <p class="text-muted mt-1">View your profile, manage your personal API key, and administer user accounts.</p>
         </div>
         <div class="d-flex align-center gap-2">
-          <button @click="refreshAll" class="btn btn-secondary btn-sm" title="Rafraîchir les données">
+          <button @click="refreshAll" class="btn btn-secondary btn-sm" title="Refresh data">
             <svg class="w-4 h-4 mr-1" :class="{ 'animate-spin': isRefreshing }" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
             </svg>
-            Rafraîchir
+            Refresh
           </button>
         </div>
       </div>
@@ -48,10 +48,10 @@
             <svg class="w-5 h-5 text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
             </svg>
-            Mon Profil
+            My Profile
           </h2>
           <span :class="['badge', myProfile?.is_admin ? 'badge-indigo' : 'badge-slate']">
-            {{ myProfile?.is_admin ? 'Administrateur' : 'Utilisateur' }}
+            {{ myProfile?.is_admin ? 'Administrator' : 'User' }}
           </span>
         </div>
 
@@ -61,9 +61,9 @@
               {{ myProfile?.username ? myProfile.username.charAt(0).toUpperCase() : 'U' }}
             </div>
             <div>
-              <div class="text-xs text-muted">Nom d'utilisateur</div>
-              <div class="text-lg font-bold text-white">{{ myProfile?.username || 'Chargement...' }}</div>
-              <div class="text-xs text-muted">Identifiant unique : #{{ myProfile?.id || '-' }}</div>
+              <div class="text-xs text-muted">Username</div>
+              <div class="text-lg font-bold text-white">{{ myProfile?.username || 'Loading...' }}</div>
+              <div class="text-xs text-muted">Unique ID: #{{ myProfile?.id || '-' }}</div>
             </div>
           </div>
 
@@ -74,14 +74,14 @@
                 <svg class="w-4 h-4 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" />
                 </svg>
-                Ma Clé API Personnelle
+                My Personal API Key
               </label>
               <button 
                 v-if="myProfile?.api_key" 
                 @click="isKeyRevealed = !isKeyRevealed" 
                 class="btn-text-sm text-muted hover:text-white"
               >
-                {{ isKeyRevealed ? 'Masquer' : 'Afficher' }}
+                {{ isKeyRevealed ? 'Hide' : 'Show' }}
               </button>
             </div>
 
@@ -90,28 +90,28 @@
                 class="key-code flex-1 font-mono text-sm" 
                 :class="{ 'blur-key': !isKeyRevealed, 'revealed': isKeyRevealed }"
                 @click="isKeyRevealed = !isKeyRevealed"
-                title="Cliquez pour afficher ou masquer"
+                title="Click to toggle visibility"
               >
                 {{ myProfile.api_key }}
               </div>
               <button 
                 @click="copyToClipboard(myProfile.api_key)" 
                 class="btn btn-secondary btn-sm shrink-0" 
-                :title="isCopied ? 'Copié !' : 'Copier dans le presse-papiers'"
+                :title="isCopied ? 'Copied!' : 'Copy to clipboard'"
               >
                 <svg v-if="!isCopied" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3" />
                 </svg>
                 <span v-else class="text-emerald-400 font-bold">✓</span>
-                <span class="ml-1 text-xs">{{ isCopied ? 'Copié' : 'Copier' }}</span>
+                <span class="ml-1 text-xs">{{ isCopied ? 'Copied' : 'Copy' }}</span>
               </button>
             </div>
             <div v-else class="text-sm text-muted italic py-1">
-              Aucune clé API active configurée pour votre compte.
+              No active API key configured for your account.
             </div>
 
             <p class="text-xs text-muted mt-2">
-              Cette clé secrète permet d'automatiser vos soumissions DFIR par script ou curl sans passer par l'interface web.
+              This secret key lets you automate DFIR submissions via scripts or cURL without using the web interface.
             </p>
           </div>
 
@@ -125,7 +125,7 @@
               <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
               </svg>
-              {{ myProfile?.api_key ? 'Régénérer une clé' : 'Générer une clé API' }}
+              {{ myProfile?.api_key ? 'Regenerate Key' : 'Generate API Key' }}
             </button>
             <button 
               v-if="myProfile?.api_key" 
@@ -133,7 +133,7 @@
               class="btn btn-danger btn-sm shrink-0" 
               :disabled="isKeyLoading"
             >
-              Révoquer
+              Revoke
             </button>
           </div>
         </div>
@@ -144,20 +144,20 @@
             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4" />
             </svg>
-            Utilisation en ligne de commande
+            CLI Usage
           </div>
-          <p class="text-xs text-muted mb-2">Transmettez votre clé soit via l'en-tête <code>X-API-Key</code>, soit via <code>Authorization: Bearer</code> :</p>
+          <p class="text-xs text-muted mb-2">Pass your key either via the <code>X-API-Key</code> header or <code>Authorization: Bearer</code>:</p>
           <div class="code-box text-xs">
-            <span class="text-muted"># Exemple de soumission d'une archive ORC via cURL</span><br />
+            <span class="text-muted"># Example: submit an ORC archive via cURL</span><br />
             curl -k -X POST https://wfapp/api/parse/parse_ogre \<br />
-            &nbsp;&nbsp;-H <span class="text-emerald-400">"X-API-Key: {{ myProfile?.api_key || '$VOTRE_CLE' }}"</span> \<br />
+            &nbsp;&nbsp;-H <span class="text-emerald-400">"X-API-Key: {{ myProfile?.api_key || '$YOUR_KEY' }}"</span> \<br />
             &nbsp;&nbsp;-F <span class="text-amber-300">"file=@evidence.7z"</span> \<br />
             &nbsp;&nbsp;-F <span class="text-amber-300">'json={"caseName":"incident_01","archiveType":"ORC"}'</span>
           </div>
         </div>
       </section>
 
-      <!-- Section 2: Administration des Utilisateurs (Admin Only) -->
+      <!-- Section 2: User Administration (Admin Only) -->
       <section v-if="myProfile?.is_admin" class="glass-panel p-4 admin-section">
         <div class="card-header d-flex justify-between align-center mb-3 pb-2 border-b flex-wrap gap-2">
           <div class="d-flex align-center gap-2">
@@ -165,9 +165,9 @@
               <svg class="w-5 h-5 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" />
               </svg>
-              Administration des Utilisateurs
+              User Administration
             </h2>
-            <span class="badge badge-emerald">{{ users.length }} utilisateur(s)</span>
+            <span class="badge badge-emerald">{{ users.length }} user(s)</span>
           </div>
 
           <div class="d-flex align-center gap-2">
@@ -175,7 +175,7 @@
               <input 
                 v-model="userSearchQuery" 
                 type="text" 
-                placeholder="Filtrer utilisateurs..." 
+                placeholder="Filter users..." 
                 class="input-field search-input"
               />
             </div>
@@ -183,7 +183,7 @@
               <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
               </svg>
-              Ajouter
+              Add User
             </button>
           </div>
         </div>
@@ -193,16 +193,16 @@
           <table class="custom-table">
             <thead>
               <tr>
-                <th>Utilisateur</th>
-                <th>Rôle</th>
-                <th>Clé API</th>
+                <th>User</th>
+                <th>Role</th>
+                <th>API Key</th>
                 <th class="text-right">Actions</th>
               </tr>
             </thead>
             <tbody>
               <tr v-if="filteredUsers.length === 0">
                 <td colspan="4" class="text-center py-6 text-muted">
-                  {{ userSearchQuery ? 'Aucun utilisateur ne correspond à votre recherche.' : 'Aucun utilisateur trouvé.' }}
+                  {{ userSearchQuery ? 'No users match your search.' : 'No users found.' }}
                 </td>
               </tr>
               <tr v-for="u in filteredUsers" :key="u.id">
@@ -214,7 +214,7 @@
                     <div>
                       <div class="font-semibold text-white d-flex align-center gap-1">
                         {{ u.username }}
-                        <span v-if="u.id === myProfile?.id" class="text-xs text-indigo-400 font-normal">(vous)</span>
+                        <span v-if="u.id === myProfile?.id" class="text-xs text-indigo-400 font-normal">(you)</span>
                       </div>
                       <div class="text-xs text-muted">ID: #{{ u.id }}</div>
                     </div>
@@ -230,36 +230,36 @@
                     <span 
                       class="font-mono text-xs blur-key key-pill" 
                       @click="$event.target.classList.toggle('revealed')"
-                      title="Cliquez pour révéler"
+                      title="Click to reveal"
                     >
                       {{ u.api_key }}
                     </span>
                     <button 
                       @click="copyToClipboard(u.api_key)" 
                       class="copy-mini-btn" 
-                      title="Copier la clé"
+                      title="Copy key"
                     >
                       📋
                     </button>
                   </div>
-                  <span v-else class="text-xs text-muted italic">Aucune</span>
+                  <span v-else class="text-xs text-muted italic">None</span>
                 </td>
                 <td class="text-right">
                   <div class="d-flex justify-end gap-1">
                     <button 
                       @click="openEditModal(u)" 
                       class="btn btn-secondary btn-xs" 
-                      title="Modifier l'utilisateur"
+                      title="Edit user"
                     >
-                      Gérer
+                      Manage
                     </button>
                     <button 
                       v-if="u.id !== myProfile?.id" 
                       @click="confirmDeleteUser(u)" 
                       class="btn btn-danger btn-xs" 
-                      title="Supprimer l'utilisateur"
+                      title="Delete user"
                     >
-                      Supprimer
+                      Delete
                     </button>
                   </div>
                 </td>
@@ -276,14 +276,14 @@
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
           </svg>
         </div>
-        <h3 class="text-lg font-bold text-slate-300 mb-1">Administration réservée</h3>
+        <h3 class="text-lg font-bold text-slate-300 mb-1">Admin Access Required</h3>
         <p class="text-sm text-muted max-w-sm">
-          Vous êtes connecté en tant qu'utilisateur standard. L'ajout, la modification globale des comptes et la révocation des accès tiers nécessitent les privilèges d'administrateur.
+          You are signed in as a standard user. Creating, editing, or revoking other accounts requires administrator privileges.
         </p>
       </section>
     </div>
 
-    <!-- Modal: Ajouter un utilisateur -->
+    <!-- Modal: Add User -->
     <div v-if="modals.add" class="modal-overlay" @click.self="modals.add = false">
       <div class="modal-dialog">
         <div class="modal-header">
@@ -291,24 +291,24 @@
             <svg class="w-5 h-5 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z" />
             </svg>
-            Ajouter un nouvel utilisateur
+            Add New User
           </h3>
           <button @click="modals.add = false" class="close-btn text-muted hover:text-white">✕</button>
         </div>
         <form @submit.prevent="submitAddUser">
           <div class="modal-body">
             <div class="mb-3">
-              <label class="block text-xs font-semibold uppercase tracking-wider text-muted mb-1">Nom d'utilisateur *</label>
+              <label class="block text-xs font-semibold uppercase tracking-wider text-muted mb-1">Username *</label>
               <input 
                 v-model="addForm.username" 
                 type="text" 
                 required 
-                placeholder="ex: analyst_forensic" 
+                placeholder="e.g. forensic_analyst" 
                 class="input-field" 
               />
             </div>
             <div class="mb-3">
-              <label class="block text-xs font-semibold uppercase tracking-wider text-muted mb-1">Mot de passe *</label>
+              <label class="block text-xs font-semibold uppercase tracking-wider text-muted mb-1">Password *</label>
               <input 
                 v-model="addForm.password" 
                 type="password" 
@@ -325,21 +325,21 @@
                 class="checkbox-input"
               />
               <label for="addAdminCheckbox" class="text-sm font-medium text-slate-200 cursor-pointer">
-                Attribuer les privilèges d'administrateur
+                Grant administrator privileges
               </label>
             </div>
           </div>
           <div class="modal-footer">
-            <button type="button" @click="modals.add = false" class="btn btn-secondary btn-sm">Annuler</button>
+            <button type="button" @click="modals.add = false" class="btn btn-secondary btn-sm">Cancel</button>
             <button type="submit" class="btn btn-primary btn-sm" :disabled="isSubmitting">
-              {{ isSubmitting ? 'Création...' : 'Créer le compte' }}
+              {{ isSubmitting ? 'Creating...' : 'Create Account' }}
             </button>
           </div>
         </form>
       </div>
     </div>
 
-    <!-- Modal: Gérer / Modifier un utilisateur -->
+    <!-- Modal: Edit User -->
     <div v-if="modals.edit" class="modal-overlay" @click.self="modals.edit = false">
       <div class="modal-dialog">
         <div class="modal-header">
@@ -347,14 +347,14 @@
             <svg class="w-5 h-5 text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
             </svg>
-            Gérer le compte : {{ editForm.username }}
+            Manage Account: {{ editForm.username }}
           </h3>
           <button @click="modals.edit = false" class="close-btn text-muted hover:text-white">✕</button>
         </div>
         <form @submit.prevent="submitEditUser">
           <div class="modal-body">
             <div class="mb-3">
-              <label class="block text-xs font-semibold uppercase tracking-wider text-muted mb-1">Nom d'utilisateur</label>
+              <label class="block text-xs font-semibold uppercase tracking-wider text-muted mb-1">Username</label>
               <input 
                 v-model="editForm.username" 
                 type="text" 
@@ -364,12 +364,12 @@
             </div>
             <div class="mb-3">
               <label class="block text-xs font-semibold uppercase tracking-wider text-muted mb-1">
-                Nouveau mot de passe <span class="text-muted font-normal">(laisser vide pour conserver l'actuel)</span>
+                New Password <span class="text-muted font-normal">(leave blank to keep current)</span>
               </label>
               <input 
                 v-model="editForm.password" 
                 type="password" 
-                placeholder="Laisser vide pour ne pas modifier" 
+                placeholder="Leave blank to keep unchanged" 
                 class="input-field" 
               />
             </div>
@@ -381,19 +381,19 @@
                 class="checkbox-input"
               />
               <label for="editAdminCheckbox" class="text-sm font-medium text-slate-200 cursor-pointer">
-                Privilèges d'administrateur
+                Administrator privileges
               </label>
             </div>
 
-            <!-- Gestion clé API -->
+            <!-- API Key Management -->
             <div class="border-t pt-3">
               <label class="block text-xs font-semibold uppercase tracking-wider text-muted mb-2">
-                Gestion de la Clé API
+                API Key Management
               </label>
               <div class="p-3 rounded-lg border bg-slate-900/60 mb-3">
-                <div class="text-xs text-muted mb-1">Clé actuelle enregistrée :</div>
+                <div class="text-xs text-muted mb-1">Current stored key:</div>
                 <div class="font-mono text-xs text-slate-200 break-all">
-                  {{ editForm.current_api_key || 'Aucune clé configurée' }}
+                  {{ editForm.current_api_key || 'No key configured' }}
                 </div>
               </div>
 
@@ -403,37 +403,37 @@
                   @click="editKeyAction = 'none'" 
                   :class="['btn btn-xs flex-1', editKeyAction === 'none' ? 'btn-primary' : 'btn-secondary']"
                 >
-                  Ne pas changer
+                  Keep Unchanged
                 </button>
                 <button 
                   type="button" 
                   @click="editKeyAction = 'generate'" 
                   :class="['btn btn-xs flex-1', editKeyAction === 'generate' ? 'btn-primary' : 'btn-secondary']"
                 >
-                  Régénérer auto
+                  Auto-Regenerate
                 </button>
                 <button 
                   type="button" 
                   @click="editKeyAction = 'revoke'" 
                   :class="['btn btn-xs flex-1', editKeyAction === 'revoke' ? 'btn-danger' : 'btn-secondary']"
                 >
-                  Révoquer
+                  Revoke
                 </button>
                 <button 
                   type="button" 
                   @click="editKeyAction = 'custom'" 
                   :class="['btn btn-xs flex-1', editKeyAction === 'custom' ? 'btn-primary' : 'btn-secondary']"
                 >
-                  Clé personnalisée
+                  Custom Key
                 </button>
               </div>
 
               <div v-if="editKeyAction === 'custom'" class="animate-fade-in mb-2">
-                <label class="block text-xs font-medium text-slate-300 mb-1">Entrez la clé personnalisée :</label>
+                <label class="block text-xs font-medium text-slate-300 mb-1">Enter custom key:</label>
                 <input 
                   v-model="editForm.custom_api_key" 
                   type="text" 
-                  placeholder="ex: wfapp-secret-uuid-or-token" 
+                  placeholder="e.g. wfapp-secret-uuid-or-token" 
                   class="input-field" 
                   required
                 />
@@ -441,16 +441,16 @@
             </div>
           </div>
           <div class="modal-footer">
-            <button type="button" @click="modals.edit = false" class="btn btn-secondary btn-sm">Annuler</button>
+            <button type="button" @click="modals.edit = false" class="btn btn-secondary btn-sm">Cancel</button>
             <button type="submit" class="btn btn-primary btn-sm" :disabled="isSubmitting">
-              {{ isSubmitting ? 'Enregistrement...' : 'Enregistrer' }}
+              {{ isSubmitting ? 'Saving...' : 'Save Changes' }}
             </button>
           </div>
         </form>
       </div>
     </div>
 
-    <!-- Modal: Confirmation Suppression -->
+    <!-- Modal: Delete Confirmation -->
     <div v-if="modals.delete" class="modal-overlay" @click.self="modals.delete = false">
       <div class="modal-dialog max-w-sm">
         <div class="modal-body text-center pt-5">
@@ -459,17 +459,17 @@
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
             </svg>
           </div>
-          <h3 class="text-lg font-bold text-white mb-2">Supprimer l'utilisateur ?</h3>
+          <h3 class="text-lg font-bold text-white mb-2">Delete user?</h3>
           <p class="text-sm text-muted">
-            Êtes-vous certain de vouloir supprimer définitivement le compte de 
-            <strong class="text-white">{{ userToDelete?.username }}</strong> ? 
-            Cette action est irréversible.
+            Are you sure you want to permanently delete the account for 
+            <strong class="text-white">{{ userToDelete?.username }}</strong>? 
+            This action cannot be undone.
           </p>
         </div>
         <div class="modal-footer justify-center">
-          <button type="button" @click="modals.delete = false" class="btn btn-secondary btn-sm">Annuler</button>
+          <button type="button" @click="modals.delete = false" class="btn btn-secondary btn-sm">Cancel</button>
           <button type="button" @click="executeDeleteUser" class="btn btn-danger btn-sm" :disabled="isSubmitting">
-            {{ isSubmitting ? 'Suppression...' : 'Supprimer définitivement' }}
+            {{ isSubmitting ? 'Deleting...' : 'Delete Permanently' }}
           </button>
         </div>
       </div>
@@ -567,7 +567,7 @@ const fetchProfile = async () => {
     }
   } catch (err) {
     console.error('Failed to load profile', err)
-    showToast('Erreur lors du chargement du profil.', 'error')
+    showToast('Error loading profile.', 'error')
   }
 }
 
@@ -587,12 +587,12 @@ const refreshAll = async () => {
   isRefreshing.value = true
   await fetchProfile()
   isRefreshing.value = false
-  showToast('Données synchronisées avec succès.', 'success')
+  showToast('Data refreshed successfully.', 'success')
 }
 
 // Manage My API Key
 const manageMyApiKey = async (action) => {
-  if (action === 'revoke' && !confirm('Êtes-vous sûr de vouloir révoquer votre clé API ? Vos intégrations externes cesseront immédiatement de fonctionner.')) {
+  if (action === 'revoke' && !confirm('Are you sure you want to revoke your API key? External integrations will stop working immediately.')) {
     return
   }
 
@@ -607,16 +607,16 @@ const manageMyApiKey = async (action) => {
     const data = await res.json()
     if (res.ok) {
       showToast(
-        action === 'generate' ? 'Nouvelle clé API générée avec succès !' : 'Clé API révoquée.', 
+        action === 'generate' ? 'New API key generated successfully!' : 'API key revoked.', 
         'success'
       )
       await fetchProfile()
       isKeyRevealed.value = true
     } else {
-      showToast(data.message || 'Échec de la mise à jour de la clé API.', 'error')
+      showToast(data.message || 'Failed to update API key.', 'error')
     }
   } catch (e) {
-    showToast('Erreur réseau lors de la mise à jour.', 'error')
+    showToast('Network error while updating key.', 'error')
   } finally {
     isKeyLoading.value = false
   }
@@ -628,12 +628,12 @@ const copyToClipboard = async (text) => {
   try {
     await navigator.clipboard.writeText(text)
     isCopied.value = true
-    showToast('Clé copiée dans le presse-papiers !', 'success')
+    showToast('Key copied to clipboard!', 'success')
     setTimeout(() => {
       isCopied.value = false
     }, 2500)
   } catch (e) {
-    showToast('Impossible de copier automatiquement.', 'error')
+    showToast('Failed to copy automatically.', 'error')
   }
 }
 
@@ -674,14 +674,14 @@ const submitAddUser = async () => {
         }
       }
 
-      showToast(`Utilisateur "${addForm.value.username}" créé avec succès !`, 'success')
+      showToast(`User "${addForm.value.username}" created successfully!`, 'success')
       modals.value.add = false
       await fetchUsers()
     } else {
-      showToast(data.message || "Erreur lors de la création de l'utilisateur.", 'error')
+      showToast(data.message || 'Error creating user.', 'error')
     }
   } catch (err) {
-    showToast('Erreur réseau lors de la création.', 'error')
+    showToast('Network error while creating user.', 'error')
   } finally {
     isSubmitting.value = false
   }
@@ -729,17 +729,17 @@ const submitEditUser = async () => {
 
     const data = await res.json()
     if (res.ok) {
-      showToast(`Compte "${editForm.value.username}" mis à jour avec succès.`, 'success')
+      showToast(`Account "${editForm.value.username}" updated successfully.`, 'success')
       modals.value.edit = false
       await fetchUsers()
       if (editForm.value.id === myProfile.value?.id) {
         await fetchProfile()
       }
     } else {
-      showToast(data.message || 'Erreur lors de la mise à jour.', 'error')
+      showToast(data.message || 'Error updating account.', 'error')
     }
   } catch (err) {
-    showToast('Erreur réseau.', 'error')
+    showToast('Network error.', 'error')
   } finally {
     isSubmitting.value = false
   }
@@ -759,15 +759,15 @@ const executeDeleteUser = async () => {
       method: 'DELETE'
     })
     if (res.ok) {
-      showToast(`Utilisateur "${userToDelete.value.username}" supprimé.`, 'success')
+      showToast(`User "${userToDelete.value.username}" deleted.`, 'success')
       modals.value.delete = false
       userToDelete.value = null
       await fetchUsers()
     } else {
-      showToast('Impossible de supprimer cet utilisateur.', 'error')
+      showToast('Failed to delete user.', 'error')
     }
   } catch (err) {
-    showToast('Erreur réseau.', 'error')
+    showToast('Network error.', 'error')
   } finally {
     isSubmitting.value = false
   }

@@ -5,6 +5,7 @@
   "uac_network": 1,
   "uac_history": 1,
   "uac_logs": 1,
+  "uac_journald": 0,
   "uac_persistence": 1,
   "uac_packages": 1,
   "uac_timeline": 1,

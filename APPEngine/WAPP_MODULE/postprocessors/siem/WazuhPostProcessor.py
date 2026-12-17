@@ -3,9 +3,8 @@ import json
 import traceback
 from ...classes.BaseElasticPostProcessor import BaseElasticPostProcessor
 from ...classes.Registry import register_postprocessor
-from ...classes.WazuhUploader import WazuhUploader, inject_wapp_metadata
 from ...classes.elk_registry import ELK_PROCESSORS_REGISTRY
-from ...parsers import elk_parsers
+from ...parsers import elk_parsers  # noqa: F401 - populates ELK_PROCESSORS_REGISTRY
 
 @register_postprocessor('wazuh')
 class WazuhPostProcessor(BaseElasticPostProcessor):

@@ -2,229 +2,136 @@
  <img src="./ressources/images/app.logo.jpeg" width="600" height="600" alt="APP System Architecture">
 </p>
 
-# WFAPP - Windows Forensic Artifacts Parser Pipeline
+# WFAPP - Windows & Linux Forensic Artifacts Parser Pipeline
 
-![Python Version](https://img.shields.io/badge/Python-3.9%20%7C%203.10%20%7C%203.11-blue?logo=python&logoColor=white)
+![Python Version](https://img.shields.io/badge/Python-3.12-blue?logo=python&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-Supported-blue?logo=docker&logoColor=white)
-![Wazuh Ready](https://img.shields.io/badge/SIEM-Wazuh%20Ready-orange)
+![Wazuh Ready](https://img.shields.io/badge/SIEM-Wazuh%20%7C%20ELK%20via%20Vector-orange)
 ![License](https://img.shields.io/badge/License-Apache%202.0-blue)
 
-WFAPP is a robust, modular, and extremely performant forensic pipeline designed to extract, parse, and normalize a wide range of Windows artifacts. It acts as an orchestrator that leverages community-driven open-source tools to extract raw data, before standardizing it into simplified, human-readable formats (CSV, JSONL).
+WFAPP is a modular, streaming forensic pipeline designed to extract, parse, and normalize **Windows** (DFIR-ORC & KAPE) and **Linux/Unix** (UAC) collections. It orchestrates **DFIR-Ogre** (`folder` mode) alongside complementary triage parsers and **Vector** to produce both human-readable CSVs (`parsed_for_human/`, unified timelines) and SIEM-ready ECS JSONL streams.
 
-> **Disclaimer:** I am not a professional developer, and this tool is not secure by design. Therefore, it is ABSOLUTELY NOT recommended to expose the API or Web UI to the internet.
+> **Disclaimer:** This tool is intended for isolated DFIR labs and internal incident response infrastructure. Do **not** expose the API or Web UI directly to the public internet.
 
 ---
-* **Documentation:**
-  - [Installation Guide](ressources/documentation/INSTALLATION_GUIDE.md)
-  - [DFIR-ORC Configuration Guide](ressources/documentation/ORC_CONFIGURATION_GUIDE.md)
-  - [Web GUI Guide](ressources/documentation/GUI_GUIDE.md)
-  - [API Guide](ressources/documentation/API_GUIDE.md)
-  - [Results Architecture Guide](ressources/documentation/RESULTS_GUIDE.md)
-  - [SIEM Configuration Guide](ressources/documentation/SIEM_CONFIGURATION_GUIDE.md)
-  - [Developer & Plugin Guide](ressources/documentation/DEVELOPER_GUIDE.md)
 
-## Features
+## Documentation
 
-- **Automated Pipeline**: Orchestrates forensic processing workflows with minimal configuration.
-- **DFIR-Ogre Integration**: Deep integration with DFIR-Ogre featuring selective archive extraction (only extracting files required by active pipelines without decompressing unused archives).
-- **Dynamic Ogre YAML Configuration**: Tune DFIR-Ogre mapping plugins on-the-fly directly via the Web GUI or REST API (`ogre.yaml`).
-- **Wazuh/SIEM Ready (via Vector)**: Automatically standardizes parsed output (`siemIngestion/vector_export_wazuh.jsonl`) and DFIR-Ogre timelines (`*.timeline.csv`) for high-throughput, resilient streaming ingestion via **Vector** (`wapp_vector`).
-- **Plug & Play Architecture**: Easily extendable. The community can drop a new parser and a new pipeline in the specific directories and the main Dispatcher will automatically load them.
-- **Extremely Low Memory Footprint**: Uses a stream-based (`yield`) reading approach. WFAPP can parse files of several Gigabytes (like huge Amcache hives) without loading the entire file into RAM.
+- [Installation Guide](ressources/documentation/INSTALLATION_GUIDE.md)
+- [DFIR-ORC Configuration Guide](ressources/documentation/ORC_CONFIGURATION_GUIDE.md)
+- [Web GUI Guide](ressources/documentation/GUI_GUIDE.md)
+- [API Guide](ressources/documentation/API_GUIDE.md)
+- [Results Architecture Guide](ressources/documentation/RESULTS_GUIDE.md)
+- [SIEM Configuration Guide](ressources/documentation/SIEM_CONFIGURATION_GUIDE.md)
+- [Developer & Plugin Guide](ressources/documentation/DEVELOPER_GUIDE.md)
+
+---
+
+## Key Features
+
+- **Windows Engine (`WAPP_MODULE`) — DFIR-ORC & KAPE**:
+  - Full archive decompression into organized subfolders under `extracted/extracted_raw/` (intermediate `.7z`/`.zip` containers cleaned automatically, raw artifacts preserved).
+  - Native **DFIR-Ogre (`dfir-ogre folder`)** execution using `ogre.yaml` (ORC), `ogre_kape.yaml` (KAPE/raw folders), or an uploaded custom YAML configuration.
+  - Password-protected archive support (`archive_password`, defaulting to `avproof`).
+  - Specialized Ogre pipelines (`ogre_evtx`, `ogre_hive`, `ogre_mft`, `ogre_disk`, `ogre_process`, `ogre_lnk`, `ogre_prefetch`, `ogre_srum`, `ogre_webhistory`, `ogre_systeminfo`, `ogre_generic`) plus complementary standalone parsers (`process` including `Listdlls`/`Handle`/`PsService`, `network`, `system_info`, `scripts`, `forensic_extras` for KAPE `$J`, Defender `MPLog`/`MPDetection`, Task XML, PowerShell `ConsoleHost_history`, WMI `EventConsumer`, `AD_computers`).
+  - Unified `small_timeline.csv` (`create_timeline`) merging all timestamped CSVs in `parsed_for_human/` with an `ArtifactType` column, plus ORC-only `dfir-ogre timeline` (`ogre_timeline`).
+- **Linux/Unix Engine (`LAPP_MODULE`) — UAC**:
+  - Parses **UAC (Unix-like Artifacts Collector)** archives (`.tar.gz`, `.tgz`, `.tar`, `.zip`).
+  - Modules for `bodyfile` (chronologically sorted MACB CSV), `uac_systeminfo` (`env.txt`, `sysctl_-a.txt`, `passwd`/`group`), `uac_process`, `uac_network` (`ss`, `lsof`, `ip addr/route/neighbor`, `iptables`/`nftables`/`ufw`, `/etc/hosts`), `uac_history` (shell histories, `last`/`lastb`/`lastlog`, SSH `authorized_keys`/`known_hosts`, dotfiles, `recently-used.xbel`), `uac_logs` (`/var/log/*` including `audit.log`), `uac_journald` (optional binary systemd `.journal`), `uac_persistence` (systemd, cron/at, shell profiles, SSH/PAM/sudo, kernel modules/`lsmod`, eBPF/`bpftool`, hidden PIDs, `core_pattern`, udev, `ld.so.preload`, XDG autostart, container/package hooks), and `uac_packages`.
+  - Copies `live_response/` to `parsed/live_response/`, builds a unified chronological timeline (`uac_timeline`), and optionally exports `*.timeline.csv` (`siem_timeline`) for Vector shipping.
+- **SIEM Streaming via Vector (`wapp_vector`)**:
+  - `elk_parsers` normalize Windows Ogre & standalone artifacts (`evtx`, `registry`, `lnk`, `processes`, `network`, `disk`, `system_info`) into ECS JSONL (`parsed/siemIngestion/vector_export_wazuh.jsonl` / `vector_export_elk.jsonl`).
+  - Vector tails `siemIngestion/*.jsonl` and `parsed/timeline/*.timeline.csv` and ships events to Wazuh Indexer / Elasticsearch (`wapp_<case>_<machine>_<category>` and `lapp_<case>_<machine>_timeline`).
+- **Plug & Play, Low Memory Footprint**:
+  - Dynamic runtime discovery of preprocessors, pipelines, and postprocessors with `yield`-based streaming parsers (`CsvOutputSink`, `JsonlOutputSink`, `TextOutputSink`).
+- **Modern Vue 3 Web UI + Built-in API Docs**:
+  - Dedicated tabs for **Windows (DFIR-ORC / KAPE)** and **Linux (UAC)**, floating non-overlapping parser tooltips, collector downloads (`DFIR-Orc*.exe` & `uac.zip`), live task/log viewer, user/API key management, and an interactive **API Docs** page (`/api-docs`).
+
+---
 
 ## Supported Artifacts
 
-WFAPP works with DFIR-ORC and Kape for collection. 
+| Platform | Collection Format | Key Artifacts Parsed |
+| :--- | :--- | :--- |
+| **Windows** | DFIR-ORC (`.7z`/`.zip`), KAPE / Raw Folder | EVTX, Registry Hives & Amcache (including values), `$MFT` (MACB), `$UsnJrnl` & VSS, Prefetch, LNK & JumpLists, SRUM, Web History, Autoruns, Netstat/Tcpvcon, SystemInfo, Scheduled Tasks |
+| **Linux / Unix** | UAC (`.tar.gz`, `.tgz`, `.tar`, `.zip`) | `bodyfile.txt` (MACB), `/var/log/*` (`auth.log`, `syslog`, `kern.log`, `audit.log`, `wtmp`/`btmp`, `dpkg`/`apt`), optional `journald` (`*.journal`), Persistence (`systemd`, `cron`, `at`, shell RC, SSH/PAM/sudo, LKM/`lsmod`, eBPF, hidden PIDs, `core_pattern`, `udev`, `ld.so.preload`, XDG), Shell Histories & `known_hosts`, Network (`ss`, `lsof`, `ip`, firewall), Processes, `env`/`sysctl`, Packages & `live_response/` |
 
-You can find more information about DFIR-ORC [here](https://github.com/dfir-orc).
-
-
-WFAPP parses a lot of forensics artifacts like :
-- **Event Logs (.evtx)**
-- **Windows Registry Hives (SAM, SYSTEM, SOFTWARE, NTUSER, etc.) & Amcache**
-- **Web History (Chrome, Edge)**
-- **Prefetch (.pf)**
-- **System Info (WMI/DFIR-ORC outputs)**
-- **Process Activity (Autoruns, Sysmon, AppCompatCache, etc.)**
-- **Disk Activity (USN Journal, MFT)**
-- **LNK Files (.lnk)**
-- **And many more**
-
-You can find more information about the results  [here](ressources/documentation/RESULTS_GUIDE.md)
+See [Results Architecture Guide](ressources/documentation/RESULTS_GUIDE.md) for full output directory layouts.
 
 ---
 
 ## Installation & Usage
 
 ### 1. Requirements
-Ensure you have the following dependencies installed:
-- Python 3.9+
-- Docker & Docker Compose (If using the Web UI / Wazuh stack)
+- Docker & Docker Compose plugin (`docker compose`)
+- Python 3.12 (handled inside containers)
 
 ### 2. Automated Installation (Recommended)
-Clone the repository and run the automated interactive bash script:
 ```bash
 git clone https://github.com/youhgo/WFAPP.git
 cd WFAPP
 sudo ./install.sh
 ```
-The script will check for Docker, set up your `.env` configuration interactively, and launch the platform.
 
 ### 3. Manual Configuration
-
-Complete information about installation and configuration can be found in the [Installation Guide](ressources/documentation/INSTALLATION_GUIDE.md)
-
-If you prefer not to use the automated script:
 ```bash
 cp .env.exemple .env
-```
-Edit the `.env` file to configure your paths and desired settings.
-
-### 3. Running WAPP
-
-To spin up the entire ecosystem (WFAPP API + Web interface + Wazuh dashboard), use the provided docker-compose stack:
-
-```bash
-docker-compose up -d
+docker network create shared_sec_net
+docker compose up --build -d
 ```
 
-You can then access the Web UI at and the API the port specified in your `.env`.
-
-- see the [API_GUIDE.md](ressources/documentation/API_GUIDE.md)
-- see the [GUI_GUIDE.md](ressources/documentation/GUI_GUIDE.md)
----
-
-## Example Results
-
-APP can send all the data to Wazuh/openSearch with built-in pipelines.
-Some useful Dashboards are provided:
-- Connection
-- Process execution
-- Persistences
-- Timeline
-- A lot more
-
-<img src="./ressources/images/dashboard.png" width="800" alt="APP System Architecture">
-
-For the PowerUser that wants to investigate using the command line, APP produces clear, actionable results by focusing on the most relevant information.
-
-In this example, we can quickly identify key events like:
-- Mimikatz and Cobalt Strike beacon usage.
-- Backdoor and ransomware activity.
-- Antivirus disabling.
-- Compromised user connections.
-
-```bash
-rg -i "2021-01-07\|03.(3|4|5)" user_logon_id4624.csv new_service_id7045.csv amcache.csv app_compat_cache.csv powershell.csv windefender.csv 
-windefender.csv
-
-2021-01-07|03:32:30|1116 - Detection|VirTool:Win32/MSFPsExecCommand|Severe|NT AUTHORITY\SYSTEM|Unknown|CmdLine:_C:\Windows\System32\cmd.exe /Q /c echo cd ^> \\127.0.0.1\C$\__output 2^>^&1 > C:\Windows\TEMP\execute.bat & C:\Windows\system32\cmd.exe /Q /c C:\Windows\TEMP\execute.bat & del C:\Windows\TEMP\execute.bat|Not Applicable
-2021-01-07|03:33:13|1117 - Action|VirTool:Win32/MSFPsExecCommand|Severe|NT AUTHORITY\SYSTEM|Unknown|Remove
-2021-01-07|03:35:44|1116 - Detection|HackTool:Win64/Mikatz!dha|High|BROCELIANDE\arthur|C:\Users\Public\beacon.exe|file:_C:\Users\Public\mimikatz.exe|Not Applicable
-
-app_compat_cache.csv
-2021-01-07|03:39:31|beacon.exe|C:\Users\Public\beacon.exe|e55e5b02ad40e9846a3cd83b00eec225fb98781c6f58a19697bf66a586f77672
-2021-01-07|03:41:21|mimikatz.exe|C:\Users\Public\mimikatz.exe|e55e5b02ad40e9846a3cd83b00eec225fb98781c6f58a19697bf66a586f77672
-2021-01-07|03:56:55|Bytelocker.exe|C:\Users\Public\Bytelocker.exe|e55e5b02ad40e9846a3cd83b00eec225fb98781c6f58a19697bf66a586f77672
-
-powershell.csv
-2021-01-07|03:37:03|600|powershell Set-MpPreference -DisableRealtimeMonitoring $true; Get-MpComputerStatus
-
-new_service_id7045.csv
-2021-01-07|03:32:30|7045|LocalSystem|%COMSPEC% /Q /c echo cd ^> \\127.0.0.1\C$\__output 2^>^&1 > %TEMP%\execute.bat & %COMSPEC% /Q /c %TEMP%\execute.bat & del %TEMP%\execute.bat|BTOBTO
-
-user_logon_id4624.csv
-2021-01-07|03:31:26|4624|-|MSOL_0537fce40030|192.168.88.136|54180|3
-2021-01-07|03:31:38|4624|-|arthur|192.168.88.137|54028|3
-```
+See [INSTALLATION_GUIDE.md](ressources/documentation/INSTALLATION_GUIDE.md), [GUI_GUIDE.md](ressources/documentation/GUI_GUIDE.md), and [API_GUIDE.md](ressources/documentation/API_GUIDE.md) for detailed instructions.
 
 ---
 
 ## Architecture & How It Works
 
-1. **The Dispatcher (`dispatcher.py`)**: This is the heart of the engine. When the engine starts, the Dispatcher automatically scans the `modules/` folder for any class decorated with `@register_pipeline`. It automatically maps them to the appropriate configuration keys.
-2. **The Pipelines (`modules/`)**: Pipelines act as the bridge between the raw files and the parsers. They decide *which* files should be parsed (using Regex).
-3. **The Parsers (`parsers/`)**: Parsers implement a streaming `parse()` method using Python `yield`. They read a file line by line (or chunk by chunk), normalize the data into a standard Python dictionary, and instantly pass it back to the pipeline.
-4. **The Sinks (`classes/BaseParser.py`)**: The Pipeline redirects the yielded dictionary to an Output Sink (`CsvOutputSink`, `JsonlOutputSink`, or `TextOutputSink`). The Sink appends the line to the disk on the fly, drastically reducing memory usage.
-
-### Web GUI
-
-The tool also includes a simple Web GUI for common tasks:
-- Upload archives.
-- Check logs and parsing status.
-- Download the DFIR-Orc.exe binary.
-- Stop running tasks.
-
-<img src="./ressources/images/mainGui.png" width="800" alt="APP System Architecture">
+```text
+APPEngine/
+├── tasks.py                        # Celery entrypoints (parse_orc / parse_uac)
+├── WAPP_MODULE/
+│   ├── WindowsForensicArtefactParser.py
+│   ├── preprocessors/              # ExtractPreProcessor, RestorePreProcessor, OgrePreProcessor, RenamePreProcessor, CleanRegexPreProcessor
+│   ├── modules/
+│   │   ├── ogre/                   # ogre_evtx, ogre_hive, ogre_mft, ogre_disk, ogre_process, ogre_lnk, ogre_prefetch, ogre_srum, ogre_webhistory, ogre_systeminfo, ogre_pipeline
+│   │   └── standalone/             # process, network, system_info, scripts
+│   ├── parsers/
+│   │   ├── ogre/                   # Streaming JSONL -> CSV parsers for DFIR-Ogre outputs
+│   │   ├── standalone/             # Network, Process, SystemInfo raw parsers
+│   │   └── elk_parsers/            # ECS normalizers for SIEM shipping (evtx, registry, lnk, prefetch, network, disk, processes, systeminfo)
+│   └── postprocessors/
+│       ├── common/                 # CreateTimelinePostProcessor (small_timeline.csv), CleanDuplicatesPostProcessor
+│       ├── ogre/                   # OgreTimelinePostProcessor (ORC-only dfir-ogre timeline)
+│       └── siem/                   # WazuhPostProcessor, ElkPostProcessor
+└── LAPP_MODULE/
+    ├── LinuxForensicArtefactParser.py
+    ├── modules/                    # bodyfile, uac_systeminfo, uac_process, uac_network, uac_history, uac_logs, uac_persistence, uac_packages
+    ├── parsers/                    # Streaming UAC parsers
+    └── postprocessors/             # UacTimelineBuilder (unified timeline + *.timeline.csv SIEM export)
+```
 
 ---
 
 ## Bulk Ingestion (Hot-Folder)
 
-WFAPP includes an automated **Hot-Folder Watcher** designed for mass DFIR incident response. It completely bypasses the Web API and Traefik reverse-proxy, processing dozens or hundreds of forensic archives concurrently without risk of HTTP timeouts or buffer congestion.
+WFAPP includes an automated **Hot-Folder Watcher** (`wapp_watcher`) that bypasses the Web API and Traefik reverse-proxy for high-volume DFIR ingestion.
 
-### 1. Configuration
+1. Configure `BULK_DEPOT_FOLDER_PATH` (or `BULK_HOST_PATH`) in `.env`.
+2. Drop archives into `bulk_ingest/<CASE_NAME>/<archive>` (or directly into `bulk_ingest/` for `BULK_DEFAULT_CASE`).
+3. `wapp_watcher` waits for transfer stability, archives the processed input under `_processed/`, and queues Celery tasks directly.
 
-In your `.env` file, the bulk ingestion path is configured via `BULK_DEPOT_FOLDER_PATH`:
-
-```env
-BULK_DEPOT_FOLDER_PATH="/home/user/Documents/shared/bulk_ingest"
-BULK_WATCHER_ENABLED=true
-BULK_SCAN_INTERVAL=15
-BULK_STABILITY_TIME=5
-BULK_DEFAULT_CASE="Auto_Bulk"
-```
-
-### 2. How It Works (Fully Automated)
-
-The background service `wapp_watcher` continuously monitors the directory:
-
-1. **Subfolder Case Organization**:
-   - `bulk_ingest/INCIDENT_2026_01/host1.7z` -> Automatically assigned to Case `INCIDENT_2026_01`.
-   - `bulk_ingest/host2.zip` -> Assigned to default case (`Auto_Bulk`).
-2. **Transfer Stability Verification**:
-   - The watcher monitors file size and modification time. Archives are only ingested once transfer (SCP, rsync, SMB share) is 100% complete.
-3. **Task Dispatch & Archiving**:
-   - The archive is moved to `<case_folder>/_processed/<archive>` to prevent duplicate processing.
-   - A Celery task is enqueued directly to Redis for the workers.
-
-### 3. Manual Ingestion via CLI (`wfapp.sh`)
-
-You can also trigger an immediate manual batch scan without waiting for the watcher:
-
+Manual scan via CLI (`wfapp.sh`):
 ```bash
-# Ingest all files inside the bulk directory
 ./wfapp.sh ingest
-
-# Force a specific case name for all archives
 ./wfapp.sh ingest -c "My_Custom_Case"
-
-# Simulate ingestion without moving files or queuing tasks
 ./wfapp.sh ingest --dry-run
 ```
 
 ---
 
-## External Tools & Resources
+## Core Open-Source Tools
 
-APP leverages the power of these open-source tools:
-
-- [PREFETCH PARSER](http://www.505forensics.com)
-- [PLASO](https://github.com/log2timeline/plaso)
-- [EVTX DUMP](https://github.com/0xrawsec/golang-evtx)
-- [analyzeMFT](https://github.com/rowingdude/analyzeMFT)
-- [regpy](https://pypi.org/project/regipy/)
-- [YARP](https://github.com/msuhanov/yarp)
-- [MaximumPlasoParser](https://github.com/Xbloro/maximumPlasoTimelineParser)
-
----
-
-## Contributing and Documentation
-
-- [Installation Guide](ressources/documentation/INSTALLATION_GUIDE.md): Instructions for setting up WFAPP with Docker.
-- [DFIR-ORC Configuration Guide](ressources/documentation/ORC_CONFIGURATION_GUIDE.md): Guide to building and configuring DFIR-ORC.
-- [Web GUI Guide](ressources/documentation/GUI_GUIDE.md): Visual tour and usage of the Web UI.
-- [API Guide](ressources/documentation/API_GUIDE.md): Programmatic integration and endpoint reference.
-- [Results Architecture Guide](ressources/documentation/RESULTS_GUIDE.md): Output directory layout and human-readable CSV formats.
-- [SIEM Configuration Guide](ressources/documentation/SIEM_CONFIGURATION_GUIDE.md): Configuring ELK & Wazuh integration.
-- [Developer & Plugin Guide](ressources/documentation/DEVELOPER_GUIDE.md): Writing new parsers, pipelines, and GUI metadata.
+- [DFIR-Ogre](https://github.com/ANSSI-FR/dfir-ogre) & [dfir-ogre-plugin-windows](https://github.com/ANSSI-FR/dfir-ogre-plugin-windows) (ANSSI)
+- [DFIR-ORC](https://github.com/DFIR-ORC) (ANSSI)
+- [UAC (Unix-like Artifacts Collector)](https://github.com/tclahr/uac)
+- [Vector](https://vector.dev/) (SIEM streaming pipeline)

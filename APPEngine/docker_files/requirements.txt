@@ -1,13 +1,8 @@
-shutils
-Flask
 celery
 redis
+packaging
 py7zr
-regipy[full]
-LnkParse3
 xmltodict
 elasticsearch~=8.0
-lxml
 urllib3<2
 opensearch-py
-packaging

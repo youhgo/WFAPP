@@ -1,4 +1,3 @@
-import os
 import re
 import subprocess
 from pathlib import Path
@@ -21,8 +20,8 @@ class OgreTimelinePostProcessor(BasePostProcessor):
     hidden = False
 
     def run(self) -> None:
-        if not getattr(self.context, 'is_orc', True):
-            self.logger.info("[OGRE_TIMELINE] Skipping Ogre timeline (is_orc is False)", header="INFO")
+        if not getattr(self.context, "is_orc", True) or getattr(self.context, "archive_type", "ORC") == "KAPE":
+            self.logger.info("[OGRE_TIMELINE] Skipping: module is ORC-only.", header="SKIPPED")
             return
 
         self.logger.info("[OGRE_TIMELINE] Generating DFIR-Ogre chronological timeline...", header="START")

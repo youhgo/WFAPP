@@ -38,6 +38,14 @@ class UacNetworkParser(BaseParser):
             yield from self._parse_ip_route(input_path)
         elif name == "hosts":
             yield from self._parse_hosts(input_path)
+        elif name == "ip_neighbor_show.txt":
+            yield from self._parse_ip_neighbor(input_path)
+        elif name.startswith(("iptables", "ip6tables")) and name.endswith(".txt"):
+            yield from self._parse_iptables(input_path)
+        elif name == "nft_list_ruleset.txt":
+            yield from self._parse_nftables(input_path)
+        elif name == "ufw_status_verbose.txt":
+            yield from self._parse_ufw(input_path)
 
     def _parse_ss(self, input_path: Path, proto: str) -> Generator[Tuple[str, Dict[str, Any]], None, None]:
         with open(input_path, "r", encoding="utf-8", errors="ignore") as f:
@@ -146,4 +154,108 @@ class UacNetworkParser(BaseParser):
                     yield "uac_hosts", {
                         "IP": parts[0],
                         "Hostnames": " ".join(parts[1:]),
+                    }
+
+    @staticmethod
+    def _parse_ip_neighbor(input_path: Path) -> Generator[Tuple[str, Dict[str, Any]], None, None]:
+        with open(input_path, "r", encoding="utf-8", errors="ignore") as f:
+            for line in f:
+                parts = line.strip().split()
+                if not parts:
+                    continue
+                ip = parts[0]
+                iface = parts[parts.index("dev") + 1] if "dev" in parts and parts.index("dev") + 1 < len(parts) else ""
+                mac = parts[parts.index("lladdr") + 1] if "lladdr" in parts and parts.index("lladdr") + 1 < len(parts) else ""
+                is_router = "router" in parts
+                state = parts[-1] if parts[-1].isupper() else ""
+                yield "uac_arp_neighbors", {
+                    "IP": ip,
+                    "Interface": iface,
+                    "MAC": mac,
+                    "Router": is_router,
+                    "State": state,
+                }
+
+    @staticmethod
+    def _parse_iptables(input_path: Path) -> Generator[Tuple[str, Dict[str, Any]], None, None]:
+        tool = "ip6tables" if input_path.name.lower().startswith("ip6tables") else "iptables"
+        table = "nat" if "_-t_nat" in input_path.name.lower() else "filter"
+        chain, policy = "", ""
+        with open(input_path, "r", encoding="utf-8", errors="ignore") as f:
+            for raw in f:
+                s = raw.strip()
+                if not s or s.startswith("pkts "):
+                    continue
+                if s.startswith("Chain "):
+                    m = re.match(r"^Chain\s+(\S+)\s+\((.*)\)$", s)
+                    chain = m.group(1) if m else s
+                    policy = m.group(2) if m else ""
+                    continue
+                parts = s.split(None, 2)
+                if len(parts) >= 3 and parts[0].isdigit():
+                    yield "uac_firewall_rules", {
+                        "Tool": tool,
+                        "Table": table,
+                        "Chain": chain,
+                        "PolicyOrHook": policy,
+                        "Packets": parts[0],
+                        "Bytes": parts[1],
+                        "Rule": parts[2],
+                    }
+
+    @staticmethod
+    def _parse_nftables(input_path: Path) -> Generator[Tuple[str, Dict[str, Any]], None, None]:
+        table, chain, hook = "", "", ""
+        with open(input_path, "r", encoding="utf-8", errors="ignore") as f:
+            for raw in f:
+                s = raw.strip()
+                if not s or s == "}":
+                    continue
+                if s.startswith("table ") and s.endswith("{"):
+                    table = s[6:-1].strip()
+                    chain, hook = "", ""
+                elif s.startswith("chain ") and s.endswith("{"):
+                    chain = s[6:-1].strip()
+                    hook = ""
+                elif s.startswith("type ") and " hook " in s:
+                    hook = s.rstrip(";")
+                else:
+                    yield "uac_firewall_rules", {
+                        "Tool": "nft",
+                        "Table": table,
+                        "Chain": chain,
+                        "PolicyOrHook": hook,
+                        "Packets": "",
+                        "Bytes": "",
+                        "Rule": s,
+                    }
+
+    @staticmethod
+    def _parse_ufw(input_path: Path) -> Generator[Tuple[str, Dict[str, Any]], None, None]:
+        status = ""
+        with open(input_path, "r", encoding="utf-8", errors="ignore") as f:
+            for raw in f:
+                s = raw.strip()
+                if not s or s.startswith(("To ", "--")):
+                    continue
+                if s.lower().startswith("status:"):
+                    status = s.split(":", 1)[1].strip()
+                    yield "uac_firewall_rules", {
+                        "Tool": "ufw",
+                        "Table": "filter",
+                        "Chain": "STATUS",
+                        "PolicyOrHook": status,
+                        "Packets": "",
+                        "Bytes": "",
+                        "Rule": s,
+                    }
+                elif not s.lower().startswith(("logging:", "default:", "new profiles:")):
+                    yield "uac_firewall_rules", {
+                        "Tool": "ufw",
+                        "Table": "filter",
+                        "Chain": "USER",
+                        "PolicyOrHook": status,
+                        "Packets": "",
+                        "Bytes": "",
+                        "Rule": s,
                     }

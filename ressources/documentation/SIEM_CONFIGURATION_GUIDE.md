@@ -1,130 +1,99 @@
-# Artefact Parser Project (APP): SIEM Configuration
+# WFAPP - SIEM Configuration Guide
 
-This guide provides instructions on how to setup APP to send parsed events to your SIEM.
+WFAPP streams parsed forensic artifacts and timelines to **Wazuh Indexer** or **Elasticsearch** using **Vector** (`wapp_vector`, configured in [dependencies/vector/vector.yaml](../../dependencies/vector/vector.yaml)).
 
-Note: APP currently supports ELK and Wazuh.
+---
 
-### Key Links
+## 1. Environment Variables (`.env`)
 
-* **APP Repository:** <https://github.com/youhgo/WFAPP>
+Configure your SIEM credentials in `.env` at the repository root (modify **values only**, not keys):
 
-* **Documentation:** [Installation Guide](INSTALLATION_GUIDE.md) | [GUI Guide](GUI_GUIDE.md) | [Results Architecture](RESULTS_GUIDE.md)
-
-## Configuring Access
-
-In order to send data to the SIEM, you need to configure the `.env` file at the root of the project and setup the correct data.
-
-Note : Modify **ONLY** values and not Keys.
-
-### 1. ELK Configuration
-
+### Wazuh Indexer (Default Active Sink)
 ```env
-ELK_HOST="localhost" # ELK API IP/Domain address
-ELK_PORT=9200 # ELK PORT default is 9200
-ELK_USER="elastic" # username for elastic, default is "elastic"
-ELK_PASSWD="changeme" # password for that user, default is "changeme"
-ES_VERIFYSSL=0 # 1 to verify SSL certificates
-ES_CHUNKSIZE=500 # Number of events per bulk upload
+WAZUH_HOST="https://wazuh.indexer"
+WAZUH_PORT=9200
+WAZUH_USER="admin"
+WAZUH_PASSWD="SecretPassword"
+WAZUH_TIMEOUT=120
+WAZUH_MODE="streaming"
+WAZUH_NBTHREAD=4
+WAZUH_CHUNKSIZE=10000
+WAZUH_VERIFYSSL=0
 ```
 
-### 2. Wazuh Configuration
-
+### Elasticsearch / ELK
 ```env
-WAZUH_HOST="https://wazuh.indexer" # Wazuh Indexer IP/Domain address
-WAZUH_PORT=9200 # Wazuh Indexer PORT
-WAZUH_USER="admin" # username for Wazuh indexer
-WAZUH_PASSWD="SecretPassword" # password for Wazuh indexer
-WAZUH_TIMEOUT=120 # API connection timeout
-WAZUH_MODE="streaming" # Upload mode
-WAZUH_NBTHREAD=4 # Number of concurrent threads
-WAZUH_CHUNKSIZE=10000 # Number of events per bulk upload
-WAZUH_VERIFYSSL=0 # 1 to verify SSL certificates
+ELK_HOST="localhost"
+ELK_PORT=9200
+ELK_USER="elastic"
+ELK_PASSWD="changeme"
+ES_VERIFYSSL=0
+ES_CHUNKSIZE=500
 ```
 
 ---
 
-## Connecting to a Local Dockerized SIEM
+## 2. Connecting to a Dockerized SIEM
 
-If your SIEM (Elasticsearch, Wazuh, etc.) is running locally on the same host using Docker, you can connect WFAPP directly to it using a shared Docker network named `shared_sec_net`.
-
-### 1. Create the Shared Network
-
-If the network does not already exist, you must create it manually before starting the application to avoid errors:
+`docker-compose.yml` attaches `wapp_worker` and `wapp_vector` directly to the external Docker network `shared_sec_net`. If your Wazuh Indexer or Elasticsearch container runs on the same host:
 
 ```bash
 docker network create shared_sec_net
+docker compose up -d
 ```
 
-*(Ensure that your SIEM's `docker-compose.yml` is also configured to connect to this `shared_sec_net` external network).*
-
-### 2. Launch WFAPP with the SIEM Compose File
-
-By default, WFAPP runs in an isolated network. To launch it with the SIEM connectivity enabled, use the provided alternative Docker Compose file:
-
-```bash
-docker compose -f docker-compose_with_docker_siem.yml up --build -d
-```
-
-This will attach the WFAPP workers to the `shared_sec_net` network, allowing them to communicate natively with your SIEM containers using their container names (e.g., `ELK_HOST="elasticsearch"`).
+Ensure your SIEM's Compose file also joins `shared_sec_net` so `wapp_vector` can resolve container hostnames (e.g. `https://wazuh.indexer`).
 
 ---
 
+## 3. How Normalization & Vector Shipping Work
 
+WFAPP separates **ECS normalization** (in Python workers) from **reliable log shipping** (in Vector):
 
-## Vector SIEM Ingestion Pipeline (`wapp_vector`)
-
-WFAPP uses **[Vector](https://vector.dev/)** (container `wapp_vector`, configured in `dependencies/vector/vector.yaml`) to stream parsed forensic artefacts and timelines to your SIEM in the background with automatic batching, retries, and checkpointing.
-
-### 1. Watched Sources & Index Naming
-
-- **Parsed Artefacts (`siemIngestion`)**:
-  - Watched path: `/python-docker/shared_files/**/siemIngestion/vector_export_wazuh.jsonl`
-  - Generated when the **`wazuh`** post-processor (`WazuhPostProcessor`) is enabled for an analysis.
-  - Target index: read dynamically from `_target_index` (`wapp_<casename>_<machinename>_<category>`).
-- **DFIR-Ogre Chronological Timeline**:
-  - Watched path: `/python-docker/shared_files/**/parsed/timeline/*.timeline.csv`
-  - Generated when the **`ogre_timeline`** post-processor (`OgreTimelinePostProcessor`) is enabled.
-  - Parsed natively in VRL (`parse_ogre_timeline`), skipping the CSV header and extracting `case_name` and `machine_name` from the file path.
-  - Target index: `wapp_<casename>_<machinename>_timeline`.
-
-### 2. Sinks & Enabling ELK
-
-- **`wazuh_out`** is active by default and sends events to `${WAZUH_HOST}:${WAZUH_PORT}`.
-- **`console_out`** outputs parsed events as JSON to stdout for debugging (`docker compose logs -f wapp_vector`). For large timelines in production, you can comment out `console_out` in `dependencies/vector/vector.yaml`.
-- **Elasticsearch / ELK**: `elk_files`, `parse_elk`, and `elasticsearch_out` are present in `dependencies/vector/vector.yaml` (commented out by default). Uncomment them and restart Vector if you want to ingest into Elasticsearch:
-
-```bash
-docker compose restart wapp_vector
-```
+1. **Worker Normalization (`elk_parsers` + `WazuhPostProcessor` / `ElkPostProcessor`)**:
+   - Enabled pipelines register their output files in `context.siem_ingestion_files`.
+   - When the `wazuh` (or `elk`) post-processor runs, it matches each file against `ELK_PROCESSORS_REGISTRY` (`APPEngine/WAPP_MODULE/parsers/elk_parsers/`):
+     - `evtx_processor.py` -> Ogre `*.windows_events.jsonl`
+     - `registry_processor.py` -> Ogre Registry Hives, `services_control_set`, `app_compat_cache`, `amcache_*`, `user_assist`, etc. (with `security_descriptor` blobs stripped)
+     - `lnk_processor.py` -> Ogre `*.lnk.jsonl` & `*.jumplist.jsonl`
+     - `prefetch_processor.py` -> Ogre `*.prefetch.jsonl`
+     - `network_processor.py`, `processes_processor.py`, `disk_processor.py`, `systeminfo_processor.py` -> Complementary standalone & USN/MFT files
+   - Normalized ECS JSON documents (`@timestamp` in UTC `...Z`, `wapp_info`, `_target_index`) are written to:
+     - `parsed/siemIngestion/vector_export_wazuh.jsonl`
+     - `parsed/siemIngestion/vector_export_elk.jsonl`
+2. **Vector Shipping (`dependencies/vector/vector.yaml`)**:
+   - Tails `siemIngestion` JSONL files and `parsed/timeline/*.timeline.csv` with automatic batching, retries, and checkpointing.
+   - Parses `*.timeline.csv` in VRL (`parse_ogre_timeline` for Windows, `parse_uac_timeline` for Linux UAC with ISO8601 UTC `@timestamp` normalization).
 
 ---
 
-## Standalone Timeline Ingestion
+## 4. Target Index Naming
 
-If you already have a prepared `timeline.json` (e.g., generated manually or from an older WFAPP run) and want to push it directly to your SIEM without rerunning the entire extraction pipeline, you can use the standalone uploaders.
+Vector routes every document dynamically using `_target_index`:
 
-These scripts are fully autonomous, include robust type/timestamp sanitization, and can be executed directly.
+| Source | Target Index Pattern |
+| :--- | :--- |
+| Windows Event Logs (Ogre) | `wapp_<case>_<machine>_evtx` |
+| Windows Registry & Amcache (Ogre) | `wapp_<case>_<machine>_registry` |
+| Windows LNK & JumpLists (Ogre) | `wapp_<case>_<machine>_lnk` |
+| Windows Prefetch & Processes | `wapp_<case>_<machine>_processes` |
+| Windows Network Artifacts | `wapp_<case>_<machine>_network` |
+| Windows Disk / MFT / USN | `wapp_<case>_<machine>_disk` |
+| Windows SystemInfo | `wapp_<case>_<machine>_system_info` |
+| Windows Ogre Timeline (`ogre_timeline`) | `wapp_<case>_<machine>_timeline` |
+| Linux UAC Timeline (`siem_timeline`) | `lapp_<case>_<machine>_timeline` |
 
-### For Elasticsearch
+*(Case and machine names are sanitized to lowercase alphanumeric characters and underscores.)*
 
-```bash
-docker exec -it wapp_worker-1 python /python-docker/WAPP_MODULE/utils/plaso2ELK/plaso_2_siem.py \
-  -t /python-docker/shared_files/depot/timeline.json \
-  -c "my_case" \
-  -m "my_machine" \
-  --es-hosts "https://elasticsearch:9200" \
-  --es-user "elastic" \
-  --es-pass "password"
-```
+---
 
-### For Wazuh Indexer
+## 5. Enabling Elasticsearch Sink / Disabling Console Logs
 
-```bash
-docker exec -it wapp_worker-1 python /python-docker/WAPP_MODULE/utils/plaso2ELK/plaso_to_wazuh.py \
-  -t /python-docker/shared_files/depot/timeline.json \
-  -c "my_case" \
-  -m "my_machine" \
-  --es-hosts "https://wazuh.indexer:9200" \
-  --es-user "admin" \
-  --es-pass "SecretPassword"
-```
+In [dependencies/vector/vector.yaml](../../dependencies/vector/vector.yaml):
+- `wazuh_out` is active by default.
+- To ship to **Elasticsearch**, uncomment `elk_files`, `parse_elk`, and `elasticsearch_out`.
+- To reduce stdout noise during large ingestions, comment out `console_out`.
+- Apply changes by restarting Vector:
+  ```bash
+  docker compose restart wapp_vector
+  ```

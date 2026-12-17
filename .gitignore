@@ -9,3 +9,5 @@ api/db/*.db
 !api/db/.gitkeep
 __pycache__/
 *.py[cod]
+.vscode/
+.vscode/

@@ -1,158 +1,128 @@
 <template>
-  <div class="upload-form-container glass-panel p-4">
-    <h2 class="mb-4 text-2xl font-bold">New Analysis (Ogre Mode)</h2>
-    
-    <form @submit.prevent="handleUpload" class="d-flex flex-col gap-4">
-      
-      <!-- Archive Info -->
+  <div class="upload-form-container glass-panel">
+    <div class="form-header">
+      <div>
+        <h2 class="form-title">New Windows Analysis</h2>
+        <p class="form-subtitle">
+          Archive extraction and the <strong>DFIR-Ogre</strong> engine run automatically in the background.
+        </p>
+      </div>
+      <span class="auto-badge">
+        <span class="auto-dot"></span>
+        Ogre Engine Active
+      </span>
+    </div>
+
+    <form @submit.prevent="handleUpload" class="d-flex flex-col gap-5">
+      <!-- Archive Metadata -->
       <div class="form-row">
         <div class="form-group flex-1">
-          <label class="text-sm font-bold text-muted uppercase tracking-wider">Case Name</label>
-          <input v-model="caseName" type="text" class="input-field mt-1 w-full rounded-lg" required placeholder="e.g. INC-2023-1244" />
+          <label class="field-label">Case Name</label>
+          <input
+            v-model="caseName"
+            type="text"
+            class="input-field"
+            required
+            placeholder="e.g. INC-2026-1244"
+          />
         </div>
-        
+
         <div class="form-group flex-1">
-          <label class="text-sm font-bold text-muted uppercase tracking-wider">Machine Name</label>
-          <input v-model="machineName" type="text" class="input-field mt-1 w-full rounded-lg" required placeholder="e.g. DESKTOP-XYZ" />
+          <label class="field-label">Machine Name</label>
+          <input
+            v-model="machineName"
+            type="text"
+            class="input-field"
+            required
+            placeholder="e.g. DESKTOP-XYZ"
+          />
         </div>
 
-        
+        <div class="form-group flex-1">
+          <label class="field-label">Collection Type</label>
+          <select v-model="archiveType" class="input-field">
+            <option value="ORC">DFIR-ORC (.7z / .zip)</option>
+            <option value="KAPE">KAPE / Raw Folder</option>
+          </select>
+        </div>
 
-        
+        <div class="form-group flex-1">
+          <label class="field-label">Archive Password <span class="label-opt">(optional)</span></label>
+          <input
+            v-model="archivePassword"
+            type="password"
+            class="input-field"
+            placeholder="Default: avproof"
+          />
+        </div>
       </div>
 
-      <!-- Module Configuration Grid -->
-      <div class="module-config-section mt-4">
-        <div class="d-flex align-center justify-between mb-4">
-          <h3 class="text-sm font-bold text-muted uppercase tracking-wider m-0">Modules to analyze</h3>
+      <!-- Parser Selection -->
+      <div class="module-config-section">
+        <div class="section-header">
+          <div>
+            <h3 class="section-title">Parsers &amp; Exports Configuration</h3>
+            <p class="section-hint">Hover over a module or the ⓘ icon to view its detailed description.</p>
+          </div>
+          <div class="global-actions">
+            <button type="button" @click="applyRecommendedPreset" class="btn btn-secondary btn-sm">
+              Recommended
+            </button>
+          </div>
         </div>
-        
+
         <div class="module-grid">
-          <!-- Pre-processing -->
-          <div class="module-card">
+          <div
+            v-for="cat in visibleCategories"
+            :key="cat.key"
+            class="module-card"
+          >
             <div class="module-card-header">
-              <h4 class="module-category-title">1. Pre-processing</h4>
+              <div class="card-title-group">
+                <h4 class="module-category-title">{{ cat.title }}</h4>
+                <span class="count-pill">{{ activeCount(cat.key) }}/{{ visibleCount(cat.key) }}</span>
+              </div>
               <div class="module-actions">
-                <button type="button" @click="selectAll('preprocessor')" title="Select All" class="action-btn text-primary">✓</button>
-                <button type="button" @click="deselectAll('preprocessor')" title="Deselect All" class="action-btn text-danger">✕</button>
+                <button type="button" @click="selectAll(cat.key)" title="Enable all" class="btn btn-ghost btn-xs text-primary">All</button>
+                <button type="button" @click="deselectAll(cat.key)" title="Disable all" class="btn btn-ghost btn-xs text-danger">None</button>
               </div>
             </div>
-            <div class="module-list custom-scrollbar">
-              <template v-for="mod in modulesByCategory.preprocessor" :key="mod.name">
-                <div v-show="isModuleVisible(mod.name)" class="module-item" :class="{ 'disabled-item': isModuleDisabled(mod.name) }">
-                  <label :for="'mod-' + mod.name" class="truncate flex-1 m-0 text-sm font-medium cursor-pointer" :title="mod.name">{{ formatName(mod.name) }}</label>
-                  <label class="switch shrink-0">
-                    <input type="checkbox" :id="'mod-' + mod.name" v-model="selectedModules[mod.name]" :disabled="isModuleDisabled(mod.name)" />
-                    <span class="slider"></span>
-                  </label>
-                </div>
-              </template>
-            </div>
-          </div>
 
-          <!-- Parsing -->
-          <div class="module-card">
-            <div class="module-card-header">
-              <h4 class="module-category-title">2. Parsing</h4>
-              <div class="module-actions">
-                <button type="button" @click="selectAll('pipeline')" title="Select All" class="action-btn text-primary">✓</button>
-                <button type="button" @click="deselectAll('pipeline')" title="Deselect All" class="action-btn text-danger">✕</button>
-              </div>
-            </div>
             <div class="module-list custom-scrollbar">
-              <template v-for="mod in modulesByCategory.pipeline" :key="mod.name">
-                <div v-show="isModuleVisible(mod.name)" class="module-item" :class="{ 'disabled-item': isModuleDisabled(mod.name) }">
-                  <label :for="'mod-' + mod.name" class="truncate flex-1 m-0 text-sm font-medium cursor-pointer" :title="mod.name">{{ formatName(mod.name) }}</label>
-                  <label class="switch shrink-0">
-                    <input type="checkbox" :id="'mod-' + mod.name" v-model="selectedModules[mod.name]" :disabled="isModuleDisabled(mod.name)" />
-                    <span class="slider"></span>
-                  </label>
-                </div>
-              </template>
-            </div>
-          </div>
+              <template v-for="mod in modulesByCategory[cat.key]" :key="mod.name">
+                <div
+                  v-show="isModuleVisible(mod.name)"
+                  class="module-item"
+                  :class="{
+                    'disabled-item': isModuleDisabled(mod.name),
+                    'active-item': selectedModules[mod.name] && !isModuleDisabled(mod.name)
+                  }"
+                  @mouseenter="showTooltip($event, mod)"
+                  @mouseleave="hideTooltip"
+                >
+                  <div class="module-label-wrap">
+                    <label :for="'mod-' + mod.name" class="module-label">
+                      {{ getLabel(mod.name) }}
+                    </label>
+                    <button
+                      type="button"
+                      class="info-icon"
+                      :aria-label="getDescription(mod)"
+                      @focus="showTooltip($event, mod)"
+                      @blur="hideTooltip"
+                      @click.prevent
+                    >
+                      i
+                    </button>
+                  </div>
 
-          <!-- Standalone -->
-          <div class="module-card">
-            <div class="module-card-header">
-              <h4 class="module-category-title">Non-Ogre Parsers</h4>
-              <div class="module-actions">
-                <button type="button" @click="selectAll('standalone')" title="Select All" class="action-btn text-primary">✓</button>
-                <button type="button" @click="deselectAll('standalone')" title="Deselect All" class="action-btn text-danger">✕</button>
-              </div>
-            </div>
-            <div class="module-list custom-scrollbar">
-              <template v-for="mod in modulesByCategory.standalone" :key="mod.name">
-                <div v-show="isModuleVisible(mod.name)" class="module-item" :class="{ 'disabled-item': isModuleDisabled(mod.name) }">
-                  <label :for="'mod-' + mod.name" class="truncate flex-1 m-0 text-sm font-medium cursor-pointer" :title="mod.name">{{ formatName(mod.name) }}</label>
                   <label class="switch shrink-0">
-                    <input type="checkbox" :id="'mod-' + mod.name" v-model="selectedModules[mod.name]" :disabled="isModuleDisabled(mod.name)" />
-                    <span class="slider"></span>
-                  </label>
-                </div>
-              </template>
-            </div>
-          </div>
-
-          <!-- Post-processing -->
-          <div class="module-card">
-            <div class="module-card-header">
-              <h4 class="module-category-title">3. Post-processing</h4>
-              <div class="module-actions">
-                <button type="button" @click="selectAll('postprocessor')" title="Select All" class="action-btn text-primary">✓</button>
-                <button type="button" @click="deselectAll('postprocessor')" title="Deselect All" class="action-btn text-danger">✕</button>
-              </div>
-            </div>
-            <div class="module-list custom-scrollbar">
-              <template v-for="mod in modulesByCategory.postprocessor" :key="mod.name">
-                <div v-show="isModuleVisible(mod.name)" class="module-item" :class="{ 'disabled-item': isModuleDisabled(mod.name) }">
-                  <label :for="'mod-' + mod.name" class="truncate flex-1 m-0 text-sm font-medium cursor-pointer" :title="mod.name">{{ formatName(mod.name) }}</label>
-                  <label class="switch shrink-0">
-                    <input type="checkbox" :id="'mod-' + mod.name" v-model="selectedModules[mod.name]" :disabled="isModuleDisabled(mod.name)" />
-                    <span class="slider"></span>
-                  </label>
-                </div>
-              </template>
-            </div>
-          </div>
-
-          <!-- Plaso -->
-          <div class="module-card">
-            <div class="module-card-header">
-              <h4 class="module-category-title">4. Plaso & Derivatives</h4>
-              <div class="module-actions">
-                <button type="button" @click="selectAll('plaso')" title="Select All" class="action-btn text-primary">✓</button>
-                <button type="button" @click="deselectAll('plaso')" title="Deselect All" class="action-btn text-danger">✕</button>
-              </div>
-            </div>
-            <div class="module-list custom-scrollbar">
-              <template v-for="mod in modulesByCategory.plaso" :key="mod.name">
-                <div v-show="isModuleVisible(mod.name)" class="module-item" :class="{ 'disabled-item': isModuleDisabled(mod.name) }">
-                  <label :for="'mod-' + mod.name" class="truncate flex-1 m-0 text-sm font-medium cursor-pointer" :title="mod.name">{{ formatName(mod.name) }}</label>
-                  <label class="switch shrink-0">
-                    <input type="checkbox" :id="'mod-' + mod.name" v-model="selectedModules[mod.name]" :disabled="isModuleDisabled(mod.name)" />
-                    <span class="slider"></span>
-                  </label>
-                </div>
-              </template>
-            </div>
-          </div>
-
-          <!-- SIEM Exports -->
-          <div class="module-card">
-            <div class="module-card-header">
-              <h4 class="module-category-title">5. SIEM Exports</h4>
-              <div class="module-actions">
-                <button type="button" @click="selectAll('export')" title="Select All" class="action-btn text-primary">✓</button>
-                <button type="button" @click="deselectAll('export')" title="Deselect All" class="action-btn text-danger">✕</button>
-              </div>
-            </div>
-            <div class="module-list custom-scrollbar">
-              <template v-for="mod in modulesByCategory.export" :key="mod.name">
-                <div v-show="isModuleVisible(mod.name)" class="module-item" :class="{ 'disabled-item': isModuleDisabled(mod.name) }">
-                  <label :for="'mod-' + mod.name" class="truncate flex-1 m-0 text-sm font-medium cursor-pointer" :title="mod.name">{{ formatName(mod.name) }}</label>
-                  <label class="switch shrink-0">
-                    <input type="checkbox" :id="'mod-' + mod.name" v-model="selectedModules[mod.name]" :disabled="isModuleDisabled(mod.name)" />
+                    <input
+                      type="checkbox"
+                      :id="'mod-' + mod.name"
+                      v-model="selectedModules[mod.name]"
+                      :disabled="isModuleDisabled(mod.name)"
+                    />
                     <span class="slider"></span>
                   </label>
                 </div>
@@ -162,9 +132,9 @@
         </div>
       </div>
 
-      <!-- Drag & Drop Archive File -->
-      <div 
-        class="drop-zone mt-4" 
+      <!-- Archive Drop Zone -->
+      <div
+        class="drop-zone"
         :class="{ 'is-dragover': isDraggingFile, 'has-file': !!selectedFile }"
         @dragover.prevent="isDraggingFile = true"
         @dragleave.prevent="isDraggingFile = false"
@@ -173,43 +143,53 @@
       >
         <input type="file" ref="fileInput" @change="onFileChange" class="d-none" required accept=".zip,.7z,.rar,.gz,.tar" />
         <div class="drop-content text-center">
-          <i class="upload-icon mb-2">📁</i>
-          <p v-if="!selectedFile" class="m-0">Drag & drop your archive here, or <span>click to browse</span></p>
-          <p v-else class="m-0 file-name text-primary font-bold">{{ selectedFile.name }} <span class="file-size text-muted text-sm font-normal">({{ formatBytes(selectedFile.size) }})</span></p>
+          <span class="upload-icon mb-2">📁</span>
+          <p v-if="!selectedFile" class="m-0">
+            Drag &amp; drop your archive here, or <span>click to browse</span>
+          </p>
+          <p v-else class="m-0 file-name text-primary font-bold">
+            {{ selectedFile.name }}
+            <span class="file-size text-muted text-sm font-normal">({{ formatBytes(selectedFile.size) }})</span>
+          </p>
+          <p class="m-0 mt-1 text-xs text-muted">Supported formats: .7z, .zip, .tar, .gz, .rar</p>
         </div>
       </div>
 
-      <!-- Optional Custom YAML for Windows -->
-      <transition name="slide-fade">
-        <div class="form-group custom-yaml-group mt-2" >
-          <label class="text-sm font-bold text-muted uppercase tracking-wider d-flex align-center justify-between">
-            Custom Ogre YAML (Optional)
-            <span v-if="yamlStatus === 'valid'" class="badge badge-success text-xs">✓ Valid YAML</span>
-            <span v-if="yamlStatus === 'invalid'" class="badge badge-danger text-xs">✗ Invalid Format</span>
+      <!-- Optional Custom YAML -->
+      <div class="form-group">
+        <div class="d-flex align-center justify-between mb-1">
+          <label class="field-label m-0">
+            Custom DFIR-Ogre YAML <span class="label-opt">(optional)</span>
           </label>
-          <div 
-            class="drop-zone mini-drop-zone mt-1"
-            :class="{ 'is-dragover': isDraggingYaml, 'has-error': yamlStatus === 'invalid', 'has-success': yamlStatus === 'valid' }"
-            @dragover.prevent="isDraggingYaml = true"
-            @dragleave.prevent="isDraggingYaml = false"
-            @drop.prevent="onYamlDrop"
-            @click="$refs.yamlInput.click()"
-          >
-            <input type="file" ref="yamlInput" @change="onYamlChange" class="d-none" accept=".yaml,.yml" />
-            <div class="drop-content text-center text-sm">
-              <p v-if="!yamlFile" class="m-0 text-muted">Drop a custom .yaml file here (optional)</p>
-              <p v-else class="m-0 text-primary">{{ yamlFile.name }}</p>
-            </div>
-          </div>
-          <p v-if="yamlError" class="text-xs mt-1 text-danger animate-pulse">{{ yamlError }}</p>
+          <span v-if="yamlStatus === 'valid'" class="badge badge-success text-xs">✓ Valid YAML</span>
+          <span v-if="yamlStatus === 'invalid'" class="badge badge-danger text-xs">✗ Invalid Format</span>
         </div>
-      </transition>
+        <div
+          class="drop-zone mini-drop-zone"
+          :class="{ 'is-dragover': isDraggingYaml, 'has-error': yamlStatus === 'invalid', 'has-success': yamlStatus === 'valid' }"
+          @dragover.prevent="isDraggingYaml = true"
+          @dragleave.prevent="isDraggingYaml = false"
+          @drop.prevent="onYamlDrop"
+          @click="$refs.yamlInput.click()"
+        >
+          <input type="file" ref="yamlInput" @change="onYamlChange" class="d-none" accept=".yaml,.yml" />
+          <div class="drop-content text-center text-sm">
+            <p v-if="!yamlFile" class="m-0 text-muted">Drop a custom .yaml configuration file to override the default Ogre config</p>
+            <p v-else class="m-0 text-primary font-medium">{{ yamlFile.name }}</p>
+          </div>
+        </div>
+        <p v-if="yamlError" class="text-xs mt-1 text-danger">{{ yamlError }}</p>
+      </div>
 
-      <!-- Submit Action -->
-      <div class="action-row mt-6">
-        <button type="submit" class="btn btn-primary btn-block btn-lg rounded-xl shadow-md font-medium" :disabled="isUploading || !selectedFile || yamlStatus === 'invalid'">
+      <!-- Submit Button -->
+      <div class="action-row">
+        <button
+          type="submit"
+          class="btn btn-primary btn-block btn-lg"
+          :disabled="isUploading || !selectedFile || yamlStatus === 'invalid'"
+        >
           <span v-if="!isUploading" class="d-flex align-center justify-center gap-2">
-            Upload & Start Analysis
+            Upload &amp; Start Analysis
           </span>
           <span v-else class="d-flex flex-col align-center w-full">
             <span class="mb-1 text-sm font-bold">Uploading... {{ uploadProgress }}%</span>
@@ -231,6 +211,23 @@
         </div>
       </div>
     </transition>
+
+    <!-- Floating Non-Overlapping Tooltip -->
+    <Teleport to="body">
+      <div
+        v-if="tooltip.visible"
+        class="floating-tooltip"
+        :class="{ 'tooltip-above': tooltip.above }"
+        :style="{ top: tooltip.top + 'px', left: tooltip.left + 'px' }"
+        role="tooltip"
+      >
+        <div class="tooltip-header">
+          <span class="tooltip-title">{{ tooltip.title }}</span>
+          <span v-if="tooltip.badge" class="tooltip-badge">{{ tooltip.badge }}</span>
+        </div>
+        <p class="tooltip-body">{{ tooltip.text }}</p>
+      </div>
+    </Teleport>
   </div>
 </template>
 
@@ -243,6 +240,7 @@ const emit = defineEmits(['upload-success'])
 const caseName = ref('')
 const machineName = ref('')
 const archiveType = ref('ORC')
+const archivePassword = ref('')
 
 const selectedFile = ref(null)
 const yamlFile = ref(null)
@@ -258,87 +256,210 @@ const uploadProgress = ref(0)
 const statusMsg = ref('')
 const statusType = ref('info')
 
-// Modules Configuration state
 const selectedModules = reactive({})
 const modulesByCategory = reactive({
   preprocessor: [],
   pipeline: [],
   standalone: [],
   postprocessor: [],
-  plaso: [],
   export: []
 })
 
-const EXPORT_MODULES = ["wazuh", "plaso2wazuh", "elk", "plaso2elk"]
-const PLASO_MODULES = ["plaso", "mpp", "mactime"]
-const STANDALONE_MODULES = ["process", "network", "system_info", "scripts"]
+const tooltip = reactive({
+  visible: false,
+  top: 0,
+  left: 0,
+  above: true,
+  title: '',
+  badge: '',
+  text: ''
+})
+
+const visibleCategories = [
+  { key: 'preprocessor', title: '1. Pre-processing (Optional)' },
+  { key: 'pipeline', title: '2. DFIR-Ogre Parsers' },
+  { key: 'standalone', title: '3. Complementary Parsers' },
+  { key: 'postprocessor', title: '4. Post-processing' },
+  { key: 'export', title: '5. SIEM Exports' }
+]
+
+const MANDATORY_MODULES = ['extract', 'ogre_preprocessor', 'ogre_generic']
+const EXPORT_MODULES = ['wazuh', 'elk']
+const STANDALONE_MODULES = ['process', 'network', 'system_info', 'scripts', 'forensic_extras']
+const DEFAULT_DISABLED = ['restore', 'rename_from_orc', 'elk']
+
+const MODULE_META = {
+  restore: {
+    label: 'Reconstruct Windows Folder Tree',
+    badge: 'Optional · Slow',
+    description: 'Rebuilds the full Windows directory hierarchy (C:\\Windows\\...) inside extracted/restaured/ instead of a flat folder. Useful for manual browsing, but slower on large archives.'
+  },
+  rename_from_orc: {
+    label: 'Rename ORC Files via GetThis',
+    badge: 'ORC only · Slow',
+    description: 'Renames artifacts extracted by DFIR-ORC back to their original names using GetThis.csv mappings (disabled by default; fast regex renaming remains active automatically).'
+  },
+  ogre_evtx: {
+    label: 'Windows Event Logs (EVTX)',
+    badge: 'Ogre · Recommended',
+    description: 'Converts windows_events.jsonl files produced by DFIR-Ogre into readable CSVs (Security, System, PowerShell, RDP, WMI, TaskScheduler, Defender, etc.).'
+  },
+  ogre_hive: {
+    label: 'Registry Hives & Amcache',
+    badge: 'Ogre · Recommended',
+    description: 'Parses Registry hives extracted by DFIR-Ogre (SYSTEM, SOFTWARE, SAM, NTUSER, Amcache, AppCompatCache, Services, UserAssist, Shellbags, Autoruns) into CSVs.'
+  },
+  ogre_mft: {
+    label: 'NTFS File System ($MFT)',
+    badge: 'Ogre · Recommended',
+    description: 'Parses $MFT records from DFIR-Ogre into a full MACB timeline CSV (4 entries per file: Created, Modified, Accessed, Changed).'
+  },
+  ogre_disk: {
+    label: 'Disk, USN Journal & VSS',
+    badge: 'Ogre · Recommended',
+    description: 'Parses disk artifacts processed by DFIR-Ogre: NTFS $UsnJrnl (USNInfo), Volume Shadow Copies (VSS), and volume statistics.'
+  },
+  ogre_process: {
+    label: 'Processes & Scheduled Tasks',
+    badge: 'Ogre · Recommended',
+    description: 'Extracts running processes and scheduled tasks structured by DFIR-Ogre into dedicated CSV files.'
+  },
+  ogre_lnk: {
+    label: 'LNK Shortcuts & JumpLists',
+    badge: 'Ogre · Recommended',
+    description: 'Parses .lnk shortcuts and JumpLists analyzed by DFIR-Ogre (target paths, command-line arguments, timestamps).'
+  },
+  ogre_prefetch: {
+    label: 'Prefetch Executions (.pf)',
+    badge: 'Ogre · Recommended',
+    description: 'Parses Windows Prefetch files processed by DFIR-Ogre to trace executed binaries and loaded file/DLL hints.'
+  },
+  ogre_srum: {
+    label: 'Network & App Activity (SRUM)',
+    badge: 'Ogre · Recommended',
+    description: 'Parses the SRUDB.dat database extracted by DFIR-Ogre (per-application network usage, bandwidth, and execution history).'
+  },
+  ogre_webhistory: {
+    label: 'Web Browser History',
+    badge: 'Ogre · Recommended',
+    description: 'Parses browsing history, downloads, and browser extensions for Chrome, Firefox, and Edge/IE extracted by DFIR-Ogre.'
+  },
+  ogre_systeminfo: {
+    label: 'System Information (Ogre)',
+    badge: 'Ogre · Recommended',
+    description: 'Extracts and formats system metadata structured by DFIR-Ogre into CSV.'
+  },
+  process: {
+    label: 'Processes & Autoruns (Raw)',
+    badge: 'Complementary',
+    description: 'Directly parses raw DFIR-ORC / Sysinternals outputs (Autoruns, ListDLLs, Handle, PsService, process listings) not handled by Ogre.'
+  },
+  forensic_extras: {
+    label: 'Forensic Extras ($J, Defender, Tasks, PS)',
+    badge: 'Complementary',
+    description: 'Parses KAPE raw $Extend/$J (USN Journal), PowerShell ConsoleHost_history, Windows Defender MPLog/MPDetection, Scheduled Task XMLs, WMI EventConsumer.txt, and AD_computers.csv.'
+  },
+  network: {
+    label: 'Network Connections & Config',
+    badge: 'Complementary',
+    description: 'Directly parses raw network artifacts (netstat, tcpvcon, ARP cache, DNS records, routing tables, BITS jobs).'
+  },
+  system_info: {
+    label: 'SystemInfo & Hotfixes (Raw)',
+    badge: 'Complementary',
+    description: 'Directly parses raw Systeminfo output to extract OS version, build, uptime, domain, and installed patches.'
+  },
+  scripts: {
+    label: 'Custom Scripts Outputs',
+    badge: 'Complementary',
+    description: 'Processes additional custom collector script outputs included in the archive.'
+  },
+  ogre_timeline: {
+    label: 'Full Timeline (DFIR-Ogre)',
+    badge: 'ORC only · Post-processing',
+    description: 'Generates a complete chronological timeline using the native dfir-ogre timeline engine (DFIR-ORC collections only).'
+  },
+  create_timeline: {
+    label: 'Unified Small Timeline (CSV)',
+    badge: 'Post-processing',
+    description: 'Merges all timestamped CSVs in parsed_for_human/ into a single chronologically sorted small_timeline.csv with an ArtifactType column.'
+  },
+  clean_duplicates: {
+    label: 'CSV Deduplication',
+    badge: 'Post-processing',
+    description: 'Removes exact duplicate rows across generated CSV files to keep exports compact.'
+  },
+  wazuh: {
+    label: 'Ship to Wazuh (Vector)',
+    badge: 'SIEM',
+    description: 'Normalizes parsed artifacts (EVTX, Registry, LNK, Prefetch, Network, Processes, etc.) into ECS JSONL in siemIngestion/ for Vector shipping to Wazuh.'
+  },
+  elk: {
+    label: 'Ship to Elasticsearch (Vector)',
+    badge: 'SIEM',
+    description: 'Normalizes parsed artifacts into ECS JSONL (vector_export_elk.jsonl) for Elasticsearch / Kibana ingestion.'
+  }
+}
 
 const formatName = (name) => {
   return name.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())
 }
 
-const fetchPipelines = async () => {
-  try {
-    const response = await fetch('/api/pipelines')
-    const data = await response.json()
-    if (data.status === 'OK' && data.pipelines) {
-      sortPipelines(data.pipelines)
-    } else {
-      useFallbackPipelines()
-    }
-  } catch (err) {
-    console.error("Failed to fetch pipelines:", err)
-    useFallbackPipelines()
-  }
+const getLabel = (name) => {
+  return MODULE_META[name]?.label || formatName(name)
 }
 
-const sortPipelines = (pipelines) => {
-  Object.keys(modulesByCategory).forEach(k => modulesByCategory[k] = [])
-  
-  pipelines.forEach(mod => {
-    const isChecked = !["restore", "rename_from_orc", "elk", "plaso2elk"].includes(mod.name)
-    selectedModules[mod.name] = isChecked
-
-    if (EXPORT_MODULES.includes(mod.name)) {
-      modulesByCategory.export.push(mod)
-    } else if (PLASO_MODULES.includes(mod.name)) {
-      modulesByCategory.plaso.push(mod)
-    } else if (STANDALONE_MODULES.includes(mod.name)) {
-      modulesByCategory.standalone.push(mod)
-    } else if (mod.type === 'preprocessor') {
-      modulesByCategory.preprocessor.push(mod)
-    } else if (mod.type === 'postprocessor') {
-      modulesByCategory.postprocessor.push(mod)
-    } else {
-      modulesByCategory.pipeline.push(mod)
-    }
-  })
+const getDescription = (mod) => {
+  return MODULE_META[mod.name]?.description || mod.description || 'No description available.'
 }
 
-const useFallbackPipelines = () => {
-  const fallback = ["disk", "wazuh", "evtx", "hives", "master_file_table", "network", "lnk", "plaso", "mpp", "plaso2wazuh", "prefetch", "process", "system_info", "browsers", "scripts"].map(name => ({
-    name, description: "Fallback plugin", type: "pipeline"
-  }))
-  sortPipelines(fallback)
+const getBadge = (mod) => {
+  if (MODULE_META[mod.name]?.badge) return MODULE_META[mod.name].badge
+  return [mod.importance, mod.speed].filter(Boolean).join(' · ')
+}
+
+const showTooltip = (event, mod) => {
+  const rowEl = event.currentTarget.closest('.module-item') || event.currentTarget
+  const rect = rowEl.getBoundingClientRect()
+  const tooltipWidth = 320
+  const margin = 12
+  let left = rect.left + rect.width / 2 - tooltipWidth / 2
+  left = Math.max(margin, Math.min(left, window.innerWidth - tooltipWidth - margin))
+
+  const placeAbove = rect.top > 180
+  tooltip.title = getLabel(mod.name)
+  tooltip.badge = getBadge(mod)
+  tooltip.text = getDescription(mod)
+  tooltip.left = left
+  tooltip.top = placeAbove ? rect.top - 10 : rect.bottom + 10
+  tooltip.above = placeAbove
+  tooltip.visible = true
+}
+
+const hideTooltip = () => {
+  tooltip.visible = false
+}
+
+const isModuleVisible = (moduleName) => {
+  if (MANDATORY_MODULES.includes(moduleName)) return false
+  return (
+    moduleName.startsWith('ogre')
+    || ['wazuh', 'elk', 'rename_from_orc', 'restore', 'create_timeline', 'clean_duplicates'].includes(moduleName)
+    || STANDALONE_MODULES.includes(moduleName)
+  )
 }
 
 const isModuleDisabled = (moduleName) => {
-  if (moduleName === 'extract') return true
-  
-  if (["plaso2wazuh", "mpp"].includes(moduleName)) {
-    return !selectedModules['plaso']
-  }
-  
-  if (archiveType.value === 'ORC') {
-    if (moduleName.startsWith('ogre_') && moduleName !== 'ogre_preprocessor') {
-      return !selectedModules['ogre_preprocessor']
-    }
-  }
+  if (archiveType.value === 'KAPE' && (moduleName === 'rename_from_orc' || moduleName === 'ogre_timeline')) return true
   return false
 }
 
-const isModuleVisible = (moduleName) => { 
-  return moduleName.startsWith("ogre") || ["wazuh", "elk", "extract", "rename_from_orc", "restore"].includes(moduleName) || STANDALONE_MODULES.includes(moduleName); 
+const visibleCount = (category) => {
+  return modulesByCategory[category].filter(m => isModuleVisible(m.name)).length
+}
+
+const activeCount = (category) => {
+  return modulesByCategory[category].filter(m => isModuleVisible(m.name) && selectedModules[m.name] && !isModuleDisabled(m.name)).length
 }
 
 const selectAll = (category) => {
@@ -357,42 +478,88 @@ const deselectAll = (category) => {
   })
 }
 
-const onProcessingModeChange = () => {
-  // Reset selections based on mode
-  Object.keys(selectedModules).forEach(modName => {
-    if (isModuleVisible(modName)) {
-      const isDefault = !["restore", "rename_from_orc", "elk", "plaso2elk"].includes(modName)
-      selectedModules[modName] = isDefault
-    } else {
-      selectedModules[modName] = false
-    }
+const applyRecommendedPreset = () => {
+  Object.values(modulesByCategory).flat().forEach(mod => {
+    if (!isModuleVisible(mod.name)) return
+    selectedModules[mod.name] = !DEFAULT_DISABLED.includes(mod.name) && !isModuleDisabled(mod.name)
   })
-  selectedModules['extract'] = true
 }
 
-watch(() => selectedModules['plaso'], (newVal) => {
-  if (!newVal) {
-    selectedModules['plaso2wazuh'] = false
-    selectedModules['mpp'] = false
+watch(archiveType, (newType) => {
+  if (newType === 'KAPE') {
+    selectedModules['rename_from_orc'] = false
+    selectedModules['ogre_timeline'] = false
+  } else if (newType === 'ORC') {
+    selectedModules['ogre_timeline'] = true
   }
 })
 
-watch(() => selectedModules['ogre_preprocessor'], (newVal) => {
-  if (!newVal && archiveType.value === 'Windows') {
-    Object.keys(selectedModules).forEach(key => {
-      if (key.startsWith('ogre_') && key !== 'ogre_preprocessor') {
-        selectedModules[key] = false
-      }
-    })
-  }
-})
+const sortPipelines = (pipelines) => {
+  Object.keys(modulesByCategory).forEach(k => modulesByCategory[k] = [])
 
-const onArchiveTypeChange = () => {
-  if (archiveType.value !== 'Windows') {
-    Object.keys(selectedModules).forEach(key => {
-      if (key.startsWith('ogre')) selectedModules[key] = false
-    })
+  pipelines.forEach(mod => {
+    if (MANDATORY_MODULES.includes(mod.name)) {
+      selectedModules[mod.name] = true
+      return
+    }
+
+    selectedModules[mod.name] = !DEFAULT_DISABLED.includes(mod.name)
+
+    if (EXPORT_MODULES.includes(mod.name)) {
+      modulesByCategory.export.push(mod)
+    } else if (STANDALONE_MODULES.includes(mod.name)) {
+      modulesByCategory.standalone.push(mod)
+    } else if (mod.type === 'preprocessor') {
+      modulesByCategory.preprocessor.push(mod)
+    } else if (mod.type === 'postprocessor') {
+      modulesByCategory.postprocessor.push(mod)
+    } else {
+      modulesByCategory.pipeline.push(mod)
+    }
+  })
+}
+
+const fetchPipelines = async () => {
+  try {
+    const response = await fetch('/api/pipelines')
+    const data = await response.json()
+    if (data.status === 'OK' && data.pipelines) {
+      sortPipelines(data.pipelines)
+    } else {
+      useFallbackPipelines()
+    }
+  } catch (err) {
+    console.error('Failed to fetch pipelines:', err)
+    useFallbackPipelines()
   }
+}
+
+const useFallbackPipelines = () => {
+  const fallback = [
+    { name: 'restore', type: 'preprocessor' },
+    { name: 'rename_from_orc', type: 'preprocessor' },
+    { name: 'ogre_evtx', type: 'pipeline' },
+    { name: 'ogre_hive', type: 'pipeline' },
+    { name: 'ogre_mft', type: 'pipeline' },
+    { name: 'ogre_disk', type: 'pipeline' },
+    { name: 'ogre_process', type: 'pipeline' },
+    { name: 'ogre_lnk', type: 'pipeline' },
+    { name: 'ogre_prefetch', type: 'pipeline' },
+    { name: 'ogre_srum', type: 'pipeline' },
+    { name: 'ogre_webhistory', type: 'pipeline' },
+    { name: 'ogre_systeminfo', type: 'pipeline' },
+    { name: 'process', type: 'pipeline' },
+    { name: 'network', type: 'pipeline' },
+    { name: 'system_info', type: 'pipeline' },
+    { name: 'scripts', type: 'pipeline' },
+    { name: 'forensic_extras', type: 'pipeline' },
+    { name: 'ogre_timeline', type: 'postprocessor' },
+    { name: 'create_timeline', type: 'postprocessor' },
+    { name: 'clean_duplicates', type: 'postprocessor' },
+    { name: 'wazuh', type: 'postprocessor' },
+    { name: 'elk', type: 'postprocessor' }
+  ]
+  sortPipelines(fallback)
 }
 
 onMounted(() => {
@@ -455,7 +622,7 @@ const onYamlDrop = (e) => {
 
 const handleUpload = async () => {
   if (!selectedFile.value) return
-  
+
   isUploading.value = true
   statusMsg.value = 'Uploading archive...'
   statusType.value = 'info'
@@ -463,29 +630,36 @@ const handleUpload = async () => {
 
   const formData = new FormData()
   formData.append('file', selectedFile.value)
-  
+
   const parserConfig = {}
   for (const [key, val] of Object.entries(selectedModules)) {
-    if (isModuleVisible(key)) {
+    if (isModuleVisible(key) && !isModuleDisabled(key)) {
       parserConfig[key] = val ? 1 : 0
     } else {
       parserConfig[key] = 0
     }
   }
-  
+  MANDATORY_MODULES.forEach(m => {
+    parserConfig[m] = 1
+  })
+
+  const artefactConfig = {}
+  if (yamlContent.value) artefactConfig.custom_ogre_yaml_content = yamlContent.value
+  if (archivePassword.value) artefactConfig.archive_password = archivePassword.value
+
   const jsonData = {
     caseName: caseName.value,
     machineName: machineName.value,
     archiveType: archiveType.value,
     parser_config: parserConfig,
-    artefact_config: yamlContent.value ? { custom_ogre_yaml_content: yamlContent.value } : {}
+    artefact_config: artefactConfig
   }
-  
+
   formData.append('json', JSON.stringify(jsonData))
 
   try {
     const xhr = new XMLHttpRequest()
-    
+
     xhr.upload.addEventListener('progress', (event) => {
       if (event.lengthComputable) {
         uploadProgress.value = Math.round((event.loaded * 100) / event.total)
@@ -498,10 +672,11 @@ const handleUpload = async () => {
         statusMsg.value = 'Task successfully submitted!'
         statusType.value = 'success'
         emit('upload-success')
-        
+
         setTimeout(() => {
           caseName.value = ''
           machineName.value = ''
+          archivePassword.value = ''
           selectedFile.value = null
           yamlFile.value = null
           yamlContent.value = null
@@ -524,7 +699,6 @@ const handleUpload = async () => {
 
     xhr.open('POST', '/api/parse/parse_ogre')
     xhr.send(formData)
-
   } catch (err) {
     isUploading.value = false
     statusMsg.value = `Upload failed: ${err.message}`
@@ -535,237 +709,288 @@ const handleUpload = async () => {
 
 <style scoped>
 .upload-form-container {
-  border-radius: 1rem;
+  border-radius: var(--radius-xl);
   padding: 2rem;
-  background: rgba(15, 23, 42, 0.3); /* Adding a slight background to make it pop */
 }
 
-.text-muted {
-  color: #94a3b8;
+.form-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+  flex-wrap: wrap;
+  margin-bottom: 1.75rem;
+  padding-bottom: 1.15rem;
+  border-bottom: 1px solid var(--border-color);
 }
 
-.rounded-lg {
-  border-radius: 0.5rem;
+.form-title {
+  margin: 0;
+  font-size: 1.35rem;
+  font-weight: 700;
+  color: var(--text-primary);
 }
-.rounded-xl {
-  border-radius: 0.75rem;
+
+.form-subtitle {
+  margin: 0.35rem 0 0 0;
+  font-size: 0.875rem;
+  color: var(--text-secondary);
+}
+
+.auto-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #6ee7b7;
+  background: rgba(16, 185, 129, 0.14);
+  border: 1px solid rgba(16, 185, 129, 0.3);
+  padding: 0.35rem 0.8rem;
+  border-radius: 999px;
+}
+
+.auto-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--success);
 }
 
 .form-row {
   display: flex;
-  gap: 1.5rem;
+  gap: 1.25rem;
   flex-wrap: wrap;
+}
+
+.form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
 }
 
 .flex-1 {
   flex: 1 1 200px;
 }
 
-.w-full {
-  width: 100%;
-}
-
-.tracking-wider {
+.field-label {
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+  text-transform: uppercase;
   letter-spacing: 0.05em;
 }
 
-/* Modules Grid */
+.label-opt {
+  text-transform: none;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+/* Modules Section */
+.section-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 1rem;
+  flex-wrap: wrap;
+  margin-bottom: 1.1rem;
+}
+
+.section-title {
+  margin: 0;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: #cbd5e1;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.section-hint {
+  margin: 0.25rem 0 0 0;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
 .module-grid {
   display: grid;
-  grid-template-columns: 1fr;
-  gap: 1.5rem;
-}
-@media (min-width: 768px) {
-  .module-grid {
-    grid-template-columns: repeat(2, 1fr);
-  }
-}
-@media (min-width: 1200px) {
-  .module-grid {
-    grid-template-columns: repeat(3, 1fr);
-  }
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 1.25rem;
 }
 
 .module-card {
-  background: rgba(30, 41, 59, 0.4);
-  border: 1px solid rgba(51, 65, 85, 0.5);
-  border-radius: 0.75rem;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
   display: flex;
   flex-direction: column;
-  box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
 }
 
 .module-card-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 1rem 1.25rem;
-  border-bottom: 1px solid rgba(51, 65, 85, 0.3);
+  padding: 0.9rem 1.05rem;
+  border-bottom: 1px solid var(--border-color);
+  gap: 0.5rem;
+}
+
+.card-title-group {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
 }
 
 .module-category-title {
-  font-size: 0.75rem;
+  font-size: 0.76rem;
   font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.04em;
   margin: 0;
-  color: #cbd5e1;
+  color: #e2e8f0;
+}
+
+.count-pill {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+  background: rgba(30, 41, 59, 0.9);
+  border: 1px solid var(--border-color);
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  white-space: nowrap;
 }
 
 .module-actions {
   display: flex;
-  gap: 0.5rem;
-  background: rgba(15, 23, 42, 0.5);
-  padding: 0.35rem 0.5rem;
-  border-radius: 0.5rem;
-  border: 1px solid rgba(51, 65, 85, 0.5);
+  gap: 0.2rem;
 }
-
-.action-btn {
-  background: none;
-  border: none;
-  cursor: pointer;
-  padding: 0.15rem 0.5rem;
-  border-radius: 0.25rem;
-  font-weight: bold;
-  font-size: 0.9rem;
-  transition: color 0.2s;
-}
-.action-btn:hover {
-  background: rgba(255,255,255,0.1);
-}
-.text-primary { color: #818cf8; }
-.text-primary:hover { color: #a5b4fc; }
-.text-danger { color: #ef4444; }
-.text-danger:hover { color: #f87171; }
 
 .module-list {
-  padding: 0.75rem 1.25rem 1.25rem 1.25rem;
-  max-height: 250px;
+  padding: 0.75rem 0.9rem 1rem 0.9rem;
+  max-height: 310px;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
+  gap: 0.4rem;
 }
 
 .module-item {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 0.6rem 0.85rem;
-  border-radius: 0.5rem;
+  gap: 0.65rem;
+  padding: 0.55rem 0.75rem;
+  border-radius: var(--radius-md);
   border: 1px solid transparent;
-  transition: all 0.2s;
-}
-.module-item:hover {
-  background: rgba(15, 23, 42, 0.5);
-  border-color: rgba(51, 65, 85, 0.3);
+  transition: var(--transition);
 }
 
-.input-field {
-  padding: 0.75rem 1rem;
-  background-color: rgba(15, 23, 42, 0.4);
-  border: 1px solid rgba(51, 65, 85, 0.5);
-  color: #f1f5f9;
-  outline: none;
-  transition: border-color 0.2s;
+.module-item:hover {
+  background: rgba(30, 41, 59, 0.65);
+  border-color: var(--border-color);
 }
-.input-field:focus {
-  border-color: #818cf8;
+
+.module-item.active-item {
+  background: rgba(16, 185, 129, 0.06);
 }
 
 .module-item.disabled-item {
-  opacity: 0.4;
+  opacity: 0.42;
 }
-.module-item.disabled-item label {
+
+.module-label-wrap {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 0;
+  flex: 1;
+}
+
+.module-label {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: #e2e8f0;
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.module-item.disabled-item .module-label {
   cursor: not-allowed;
 }
 
-/* Switch styling similar to the old HTML */
-.switch {
-  position: relative;
-  display: inline-block;
-  width: 34px;
-  height: 20px;
-}
-.switch input {
-  opacity: 0;
-  width: 0;
-  height: 0;
-}
-.slider {
-  position: absolute;
-  cursor: pointer;
-  top: 0; left: 0; right: 0; bottom: 0;
-  background-color: rgba(255, 255, 255, 0.15);
-  transition: .3s;
-  border-radius: 20px;
-  border: 1px solid rgba(255,255,255,0.1);
-}
-.slider:before {
-  position: absolute;
-  content: "";
-  height: 14px;
-  width: 14px;
-  left: 2px;
-  bottom: 2px;
-  background-color: #cbd5e1;
-  transition: .3s;
+.info-icon {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
   border-radius: 50%;
-}
-input:checked + .slider {
-  background-color: #10b981; /* Bright Emerald Green */
-  border-color: #059669;
-}
-input:checked + .slider:before {
-  transform: translateX(14px);
-  background-color: white;
-}
-input:disabled + .slider {
-  cursor: not-allowed;
+  border: 1px solid rgba(148, 163, 184, 0.4);
+  background: rgba(30, 41, 59, 0.75);
+  color: var(--text-secondary);
+  font-size: 0.68rem;
+  font-weight: 700;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: help;
+  padding: 0;
+  transition: var(--transition);
 }
 
-/* Drop Zone Styles */
+.module-item:hover .info-icon,
+.info-icon:focus {
+  border-color: #818cf8;
+  color: #e0e7ff;
+  background: rgba(99, 102, 241, 0.28);
+  outline: none;
+}
+
+/* Drop Zone */
 .drop-zone {
-  border: 2px dashed rgba(51, 65, 85, 0.8);
-  border-radius: 0.75rem;
-  padding: 2.5rem 1rem;
-  transition: all 0.3s ease;
+  border: 2px dashed rgba(148, 163, 184, 0.28);
+  border-radius: var(--radius-lg);
+  padding: 2rem 1.25rem;
+  transition: var(--transition);
   cursor: pointer;
-  background: rgba(30, 41, 59, 0.2);
+  background: rgba(15, 23, 42, 0.35);
   display: flex;
   justify-content: center;
   align-items: center;
 }
 
 .drop-zone:hover, .drop-zone.is-dragover {
-  border-color: #818cf8;
-  background: rgba(99, 102, 241, 0.05);
+  border-color: var(--accent-color);
+  background: rgba(99, 102, 241, 0.08);
 }
 
 .drop-zone.has-file {
   border-style: solid;
-  border-color: #818cf8;
-  background: rgba(99, 102, 241, 0.1);
+  border-color: var(--success);
+  background: rgba(16, 185, 129, 0.08);
 }
 
 .mini-drop-zone {
-  padding: 1.2rem;
-  border-radius: 0.5rem;
+  padding: 1rem 1.25rem;
+  border-radius: var(--radius-md);
 }
 
 .mini-drop-zone.has-error {
-  border-color: #ef4444;
-  background: rgba(239, 68, 68, 0.05);
+  border-color: var(--danger);
+  background: rgba(239, 68, 68, 0.06);
 }
 
 .mini-drop-zone.has-success {
-  border-color: #10b981;
-  background: rgba(16, 185, 129, 0.05);
+  border-color: var(--success);
+  background: rgba(16, 185, 129, 0.06);
 }
 
 .upload-icon {
-  font-size: 2.5rem;
+  font-size: 2rem;
   display: block;
 }
 
@@ -774,72 +999,33 @@ input:disabled + .slider {
   text-decoration: underline;
 }
 
-/* Progress Bar */
 .progress-bar-container {
   width: 100%;
   height: 6px;
-  background: rgba(255,255,255,0.2);
+  background: rgba(255, 255, 255, 0.2);
   border-radius: 4px;
   overflow: hidden;
   margin-top: 0.5rem;
 }
+
 .progress-bar-fill {
   height: 100%;
-  background: white;
+  background: #ffffff;
   transition: width 0.2s ease;
 }
 
-.btn-block {
-  width: 100%;
-  display: block;
+.status-alert {
+  padding: 0.9rem 1rem;
+  border-radius: var(--radius-lg);
 }
-
-.btn-lg {
-  padding: 0.85rem 1.5rem;
-  font-size: 1.1rem;
-}
-
-.badge {
-  padding: 0.2rem 0.5rem;
-  border-radius: 0.375rem;
-  font-weight: 700;
-}
-.badge-success { background: rgba(16, 185, 129, 0.2); color: #a7f3d0; }
-.badge-danger { background: rgba(239, 68, 68, 0.2); color: #fecaca; }
-
-/* Animations */
-.animate-pulse {
-  animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
-}
-
-@keyframes pulse {
-  0%, 100% { opacity: 1; }
-  50% { opacity: .5; }
-}
-
-.slide-fade-enter-active {
-  transition: all 0.3s ease-out;
-}
-.slide-fade-leave-active {
-  transition: all 0.2s cubic-bezier(1, 0.5, 0.8, 1);
-}
-.slide-fade-enter-from, .slide-fade-leave-to {
-  transform: translateY(-10px);
-  opacity: 0;
-}
+.status-alert.info { background: rgba(99, 102, 241, 0.12); border: 1px solid rgba(99, 102, 241, 0.25); color: #c7d2fe; }
+.status-alert.success { background: rgba(16, 185, 129, 0.12); border: 1px solid rgba(16, 185, 129, 0.25); color: #a7f3d0; }
+.status-alert.error { background: rgba(239, 68, 68, 0.12); border: 1px solid rgba(239, 68, 68, 0.25); color: #fecaca; }
 
 .fade-enter-active, .fade-leave-active {
-  transition: opacity 0.5s ease;
+  transition: opacity 0.25s ease;
 }
 .fade-enter-from, .fade-leave-to {
   opacity: 0;
 }
-
-.status-alert {
-  padding: 1rem;
-  border-radius: 0.75rem;
-}
-.status-alert.info { background: rgba(99,102,241,0.1); border: 1px solid rgba(99,102,241,0.2); color: #c7d2fe; }
-.status-alert.success { background: rgba(16,185,129,0.1); border: 1px solid rgba(16,185,129,0.2); color: #a7f3d0; }
-.status-alert.error { background: rgba(239,68,68,0.1); border: 1px solid rgba(239,68,68,0.2); color: #fecaca; }
 </style>

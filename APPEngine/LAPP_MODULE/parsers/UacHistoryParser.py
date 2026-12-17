@@ -1,4 +1,5 @@
 import re
+import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Generator, Any, Dict, Tuple
@@ -39,6 +40,12 @@ class UacHistoryParser(BaseParser):
             yield from self._parse_lastlog(input_path)
         elif name == "authorized_keys":
             yield from self._parse_authorized_keys(input_path)
+        elif name == "known_hosts":
+            yield from self._parse_known_hosts(input_path)
+        elif name in (".lesshst", ".viminfo", ".python_history", ".mysql_history", ".psql_history", ".wget-hsts"):
+            yield from self._parse_user_dotfile(input_path)
+        elif name == "recently-used.xbel":
+            yield from self._parse_recently_used_xbel(input_path)
 
     def _parse_shell_history(self, input_path: Path) -> Generator[Tuple[str, Dict[str, Any]], None, None]:
         user = self._extract_user_from_path(input_path)
@@ -150,3 +157,100 @@ class UacHistoryParser(BaseParser):
                         "Comment": " ".join(parts[2:]) if len(parts) > 2 else "",
                         "SourceFile": str(input_path),
                     }
+
+    def _parse_known_hosts(self, input_path: Path) -> Generator[Tuple[str, Dict[str, Any]], None, None]:
+        user = self._extract_user_from_path(input_path)
+        with open(input_path, "r", encoding="utf-8", errors="ignore") as f:
+            for line in f:
+                s = line.strip()
+                if not s or s.startswith("#"):
+                    continue
+                parts = s.split()
+                if len(parts) >= 3:
+                    yield "uac_ssh_known_hosts", {
+                        "User": user,
+                        "Host": parts[0],
+                        "KeyType": parts[1],
+                        "KeyPrefix": parts[2][:32] + "..." if len(parts[2]) > 32 else parts[2],
+                        "SourceFile": str(input_path),
+                    }
+
+    def _parse_user_dotfile(self, input_path: Path) -> Generator[Tuple[str, Dict[str, Any]], None, None]:
+        user = self._extract_user_from_path(input_path)
+        fname = input_path.name.lower()
+        section = ""
+        with open(input_path, "r", encoding="utf-8", errors="ignore") as f:
+            for line in f:
+                s = line.strip()
+                if not s:
+                    continue
+                if fname == ".lesshst":
+                    if s in (".less-history-file:", ".search", ".shell", ".mark"):
+                        section = s.lstrip(".").rstrip(":")
+                        continue
+                    yield "uac_user_artifacts", {
+                        "User": user,
+                        "ArtifactType": f"lesshst ({section or 'entry'})",
+                        "DATE": "",
+                        "TIME": "",
+                        "Entry": s,
+                        "Details": "",
+                        "SourceFile": str(input_path),
+                    }
+                elif fname == ".viminfo":
+                    if s[0] in (":", "/", "?", ">", "#"):
+                        yield "uac_user_artifacts", {
+                            "User": user,
+                            "ArtifactType": "viminfo",
+                            "DATE": "",
+                            "TIME": "",
+                            "Entry": s,
+                            "Details": "",
+                            "SourceFile": str(input_path),
+                        }
+                elif fname == ".wget-hsts":
+                    if s.startswith("#"):
+                        continue
+                    yield "uac_user_artifacts", {
+                        "User": user,
+                        "ArtifactType": "wget-hsts",
+                        "DATE": "",
+                        "TIME": "",
+                        "Entry": s,
+                        "Details": "",
+                        "SourceFile": str(input_path),
+                    }
+                else:
+                    yield "uac_user_artifacts", {
+                        "User": user,
+                        "ArtifactType": fname.lstrip("."),
+                        "DATE": "",
+                        "TIME": "",
+                        "Entry": s,
+                        "Details": "",
+                        "SourceFile": str(input_path),
+                    }
+
+    def _parse_recently_used_xbel(self, input_path: Path) -> Generator[Tuple[str, Dict[str, Any]], None, None]:
+        user = self._extract_user_from_path(input_path)
+        try:
+            tree = ET.parse(input_path)
+        except Exception:
+            return
+        for bm in tree.getroot().findall(".//bookmark"):
+            href = bm.attrib.get("href", "")
+            mod = bm.attrib.get("modified") or bm.attrib.get("visited") or bm.attrib.get("added") or ""
+            date_part, time_part = "", ""
+            if "T" in mod:
+                d, t = mod.split("T", 1)
+                date_part, time_part = d, t.rstrip("Z").split(".")[0]
+            apps = [a.attrib.get("name", "") for a in bm.findall(".//{http://www.freedesktop.org/standards/shared-mime-info}application") or bm.findall(".//application")]
+            yield "uac_user_artifacts", {
+                "User": user,
+                "ArtifactType": "recently-used.xbel",
+                "DATE": date_part,
+                "TIME": time_part,
+                "Entry": href,
+                "Details": ",".join(a for a in apps if a),
+                "SourceFile": str(input_path),
+            }

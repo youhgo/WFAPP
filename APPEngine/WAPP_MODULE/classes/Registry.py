@@ -1,4 +1,4 @@
-from typing import Type, Dict, Any
+from typing import Type, Dict
 
 # Registres globaux pour l'auto-découverte
 PIPELINE_REGISTRY: Dict[str, Type['BaseArtefactPipeline']] = {}
@@ -25,7 +25,7 @@ def register_postprocessor(name: str):
     """
     Decorator to automatically register a post-processor.
     
-    :param name: The post-processor configuration name (e.g., 'plaso', 'elk').
+    :param name: The post-processor configuration name (e.g., 'ogre_timeline', 'elk', 'wazuh').
     """
     def decorator(cls):
         if name in POSTPROCESSOR_REGISTRY:

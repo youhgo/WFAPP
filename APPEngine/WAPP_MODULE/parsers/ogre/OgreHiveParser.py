@@ -43,6 +43,8 @@ class OgreHiveParser(BaseParser):
                         yield self.parse_user_assist(event)
                     elif data_type == "user_profile":
                         yield self.parse_user_profile(event)
+                    elif data_type in ("hive", "reg_keys"):
+                        yield self.parse_hive_entry(event, data_type)
                     else:
                         # Fallback générique pour les autres types non implémentés spécifiquement
                         yield self.parse_generic(event, data_type)
@@ -429,6 +431,40 @@ class OgreHiveParser(BaseParser):
         
         return "ogre_user_profile", data_dict
 
+    def parse_hive_entry(self, event: Dict[str, Any], data_type: str) -> Tuple[str, Dict[str, Any]]:
+        """Parse les entrées hive / reg_keys en incluant le chemin, le nom, le type et la valeur."""
+        timestamp_raw = event.get("timestamp", "")
+        date_part, time_part = "", ""
+        if "T" in timestamp_raw:
+            date_part, time_part = timestamp_raw.split("T", 1)
+            if "+" in time_part:
+                time_part = time_part.split("+")[0]
+            elif "-" in time_part:
+                time_part = time_part.split("-")[0]
+            elif "Z" in time_part:
+                time_part = time_part.replace("Z", "")
+
+        data = event.get("data") or {}
+        if not isinstance(data, dict):
+            data = {}
+
+        val = data.get("data", "")
+        if isinstance(val, (dict, list)):
+            val = json.dumps(val, ensure_ascii=False)
+
+        data_dict = {
+            "date": date_part,
+            "time": time_part,
+            "path": data.get("path", ""),
+            "name": data.get("name", ""),
+            "type": data.get("type", ""),
+            "value": val,
+            "description": event.get("description", ""),
+            "additional_description": event.get("additional_description", ""),
+        }
+        tag = f"ogre_{data_type}" if data_type else "ogre_hive"
+        return tag, data_dict
+
     def parse_generic(self, event: Dict[str, Any], data_type: str) -> Tuple[str, Dict[str, Any]]:
         """Fallback pour n'importe quel event non spécifique."""
         timestamp_raw = event.get("timestamp", "")
@@ -441,10 +477,18 @@ class OgreHiveParser(BaseParser):
                 time_part = time_part.split("-")[0]
             elif "Z" in time_part:
                 time_part = time_part.replace("Z", "")
-                
+
+        data = event.get("data")
+        val = ""
+        if isinstance(data, dict) and "data" in data:
+            val = data.get("data", "")
+            if isinstance(val, (dict, list)):
+                val = json.dumps(val, ensure_ascii=False)
+
         data_dict = {
             "date": date_part,
             "time": time_part,
+            "value": val,
             "description": event.get("description", ""),
             "additional_description": event.get("additional_description", "")
         }

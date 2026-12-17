@@ -3,6 +3,7 @@ import Login from '../views/Login.vue'
 import Dashboard from '../views/Dashboard.vue'
 import UserManagement from '../views/UserManagement.vue'
 import OrcDownloads from '../views/OrcDownloads.vue'
+import ApiDocs from '../views/ApiDocs.vue'
 
 import { checkAuth } from '../auth'
 
@@ -28,6 +29,12 @@ const routes = [
     path: '/users',
     name: 'UserManagement',
     component: UserManagement,
+    meta: { requiresAuth: true }
+  },
+  {
+    path: '/api-docs',
+    name: 'ApiDocs',
+    component: ApiDocs,
     meta: { requiresAuth: true }
   },
   {

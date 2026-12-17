@@ -17,7 +17,11 @@ class UacSystemInfoParser(BaseParser):
         elif name == "group":
             yield from self._parse_group(input_path)
         elif name == "os-release":
-            yield from self._parse_kv_file(input_path, "os-release")
+            yield from self._parse_kv_file(input_path, "os-release", "uac_system_info")
+        elif name == "env.txt":
+            yield from self._parse_kv_file(input_path, input_path.name, "uac_env")
+        elif name == "sysctl_-a.txt":
+            yield from self._parse_kv_file(input_path, input_path.name, "uac_sysctl")
         elif name in ("timedatectl_status.txt", "hostnamectl.txt"):
             yield from self._parse_colon_kv(input_path, input_path.name)
         elif name in ("uname_-a.txt", "uptime_-s.txt", "hostname.txt", "hostname_-f.txt"):
@@ -63,14 +67,16 @@ class UacSystemInfoParser(BaseParser):
                     }
 
     @staticmethod
-    def _parse_kv_file(input_path: Path, source: str) -> Generator[Tuple[str, Dict[str, Any]], None, None]:
+    def _parse_kv_file(
+        input_path: Path, source: str, artifact_name: str = "uac_system_info"
+    ) -> Generator[Tuple[str, Dict[str, Any]], None, None]:
         with open(input_path, "r", encoding="utf-8", errors="ignore") as f:
             for line in f:
                 line = line.strip()
                 if not line or line.startswith("#") or "=" not in line:
                     continue
                 k, v = line.split("=", 1)
-                yield "uac_system_info", {
+                yield artifact_name, {
                     "Key": k.strip(),
                     "Value": v.strip().strip('"'),
                     "Source": source,

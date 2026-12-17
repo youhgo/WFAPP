@@ -18,9 +18,13 @@ class UacHistoryPipeline(BaseArtefactPipeline):
             r"/home/.*/\.(bash_history|zsh_history|sh_history)$",
             r"/root/\.(bash_history|zsh_history|sh_history)$",
         ],
+        "user_artifacts": [
+            r"/(home/[^/]+|root)/(\.lesshst|\.viminfo|\.python_history|\.mysql_history|\.psql_history|\.wget-hsts)$",
+            r"/(home/[^/]+|root)/.*/recently-used\.xbel$",
+        ],
         "last": [r"live_response/system/last\.txt$", r"live_response/system/lastb_-i\.txt$"],
         "lastlog": [r"live_response/system/lastlog\.txt$"],
-        "authorized_keys": [r"/\.ssh/authorized_keys$"],
+        "authorized_keys": [r"/\.ssh/(authorized_keys|known_hosts)$"],
     }
 
     def __init__(self, context: LappContext):

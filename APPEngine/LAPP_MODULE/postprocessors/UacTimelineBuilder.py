@@ -58,6 +58,9 @@ class UacTimelineBuilder:
             "uac_cups_access.csv": self._map_cups,
             "uac_cloud_init.csv": self._map_cloud_init,
             "uac_utmp_wtmp.csv": self._map_utmp,
+            "uac_audit_logs.csv": self._map_audit_log,
+            "uac_journald.csv": self._map_journald,
+            "uac_user_artifacts.csv": self._map_user_artifact,
         }
 
         total_rows = 0
@@ -371,4 +374,47 @@ class UacTimelineBuilder:
             r.get("User", ""),
             f"line={r.get('Line', '')} host={r.get('Host', '')}",
             f"ip={r.get('IP', '')} pid={r.get('PID', '')}",
+        )
+
+    def _map_audit_log(self, r: Dict[str, str]):
+        ts = self._format_ts(r.get("DATE", ""), r.get("TIME", ""))
+        if not ts:
+            return None
+        user = r.get("AUID") or r.get("UID") or ""
+        return (
+            ts[0],
+            ts[1],
+            f"Auditd ({r.get('Type', '')})",
+            "uac_audit_log",
+            user,
+            f"exe={r.get('Exe', '')} comm={r.get('Comm', '')} res={r.get('Result', '')}",
+            f"key={r.get('Key', '')} {r.get('Details', '')}".strip(),
+        )
+
+    def _map_journald(self, r: Dict[str, str]):
+        ts = self._format_ts(r.get("DATE", ""), r.get("TIME", ""))
+        if not ts:
+            return None
+        return (
+            ts[0],
+            ts[1],
+            f"Journald (prio={r.get('Priority', '')})",
+            "uac_journald",
+            r.get("UID", ""),
+            f"[{r.get('Unit') or r.get('Identifier', '')}] {r.get('Message', '')}",
+            f"host={r.get('Host', '')} pid={r.get('PID', '')}",
+        )
+
+    def _map_user_artifact(self, r: Dict[str, str]):
+        ts = self._format_ts(r.get("DATE", ""), r.get("TIME", ""))
+        if not ts:
+            return None
+        return (
+            ts[0],
+            ts[1],
+            f"User Artifact ({r.get('ArtifactType', '')})",
+            "uac_user_artifacts",
+            r.get("User", ""),
+            r.get("Entry", ""),
+            r.get("Details", ""),
         )

@@ -104,6 +104,18 @@ class UacPersistenceParser(BaseParser):
         elif "/etc/apt/apt.conf.d/" in posix:
             yield from self._parse_apt_hooks(input_path)
 
+        # 9. Rootkit / eBPF / Kernel & Crash-hook indicators
+        elif name == "hidden_pids_for_ps_command.txt":
+            yield from self._parse_hidden_pids(input_path)
+        elif name == "bpftool_prog_list.txt":
+            yield from self._parse_bpftool(input_path)
+        elif name == "ls_-la_sys_fs_bpf.txt":
+            yield from self._parse_bpf_fs(input_path)
+        elif name in ("lsmod.txt", "modules_tainting_the_kernel.txt", "modules_tainting_the_kernel_dmesg.txt"):
+            yield from self._parse_loaded_modules(input_path)
+        elif name in ("core_pattern.txt", "cat_proc_sys_kernel_tainted.txt"):
+            yield from self._parse_sysctl_indicator(input_path)
+
     @staticmethod
     def _emit_persistence(category: str, mechanism: str, target: str, details: str, source: Path) -> Tuple[str, Dict[str, Any]]:
         return "uac_persistence", {
@@ -327,3 +339,102 @@ class UacPersistenceParser(BaseParser):
                     continue
                 if self._APT_HOOK_RE.search(s):
                     yield self._emit_persistence("Containers & Apps", "APT Hook", s[:250], input_path.name, input_path)
+
+    def _parse_hidden_pids(self, input_path: Path):
+        with open(input_path, "r", encoding="utf-8", errors="ignore") as f:
+            for line in f:
+                pid = line.strip()
+                if pid:
+                    yield self._emit_persistence("Rootkit & Kernel Indicators", "Hidden PID (not in ps)", pid, "Detected via /proc vs ps mismatch", input_path)
+
+    def _parse_bpftool(self, input_path: Path):
+        prog_id, prog_type, prog_name, uid, loaded_at = "", "", "", "", ""
+        with open(input_path, "r", encoding="utf-8", errors="ignore") as f:
+            for raw in f:
+                s = raw.strip()
+                if not s:
+                    continue
+                if not raw.startswith((" ", "\t")) and ":" in s:
+                    if prog_id:
+                        yield "uac_ebpf_programs", {
+                            "ID": prog_id,
+                            "Type": prog_type,
+                            "Name": prog_name,
+                            "UID": uid,
+                            "LoadedAt": loaded_at,
+                        }
+                    parts = s.split()
+                    prog_id = parts[0].rstrip(":")
+                    prog_type = parts[1] if len(parts) > 1 else ""
+                    prog_name = ""
+                    if "name" in parts:
+                        idx = parts.index("name")
+                        if idx + 1 < len(parts):
+                            prog_name = parts[idx + 1]
+                    uid, loaded_at = "", ""
+                elif "loaded_at" in s:
+                    parts = s.split()
+                    if "loaded_at" in parts:
+                        idx = parts.index("loaded_at")
+                        if idx + 1 < len(parts):
+                            loaded_at = parts[idx + 1]
+                    if "uid" in parts:
+                        idx = parts.index("uid")
+                        if idx + 1 < len(parts):
+                            uid = parts[idx + 1]
+            if prog_id:
+                yield "uac_ebpf_programs", {
+                    "ID": prog_id,
+                    "Type": prog_type,
+                    "Name": prog_name,
+                    "UID": uid,
+                    "LoadedAt": loaded_at,
+                }
+
+    def _parse_bpf_fs(self, input_path: Path):
+        with open(input_path, "r", encoding="utf-8", errors="ignore") as f:
+            for line in f:
+                s = line.strip()
+                if not s or s.startswith("total ") or s.endswith((" .", " ..")):
+                    continue
+                yield self._emit_persistence("Rootkit & Kernel Indicators", "Pinned /sys/fs/bpf Object", s, input_path.name, input_path)
+
+    def _parse_loaded_modules(self, input_path: Path):
+        fname = input_path.name.lower()
+        is_taint = "tainting" in fname
+        is_dmesg = "dmesg" in fname
+        with open(input_path, "r", encoding="utf-8", errors="ignore") as f:
+            for idx, line in enumerate(f):
+                s = line.strip()
+                if not s or (idx == 0 and s.startswith("Module ")):
+                    continue
+                if is_dmesg:
+                    mod = ""
+                    m = re.search(r"\]\s*([^:\s]+):\s", s)
+                    if m:
+                        mod = m.group(1)
+                    yield self._emit_persistence("Rootkit & Kernel Indicators", "Kernel-Tainting Module (dmesg)", mod or "dmesg", s, input_path)
+                    continue
+                parts = s.split()
+                mod = parts[0]
+                size = parts[1] if len(parts) > 1 else ""
+                if is_taint:
+                    yield self._emit_persistence("Rootkit & Kernel Indicators", "Kernel-Tainting Module (Out-of-tree/Unsigned)", mod, s, input_path)
+                else:
+                    yield "uac_kernel_modules", {
+                        "Module": mod,
+                        "Size": size,
+                        "UsedByCount": parts[2] if len(parts) > 2 else "",
+                        "UsedBy": parts[3] if len(parts) > 3 else "",
+                    }
+
+    def _parse_sysctl_indicator(self, input_path: Path):
+        content = input_path.read_text(encoding="utf-8", errors="ignore").strip()
+        if not content:
+            return
+        name = input_path.name.lower()
+        if name == "core_pattern.txt":
+            # Only flag pipe handlers or always record core_pattern for analyst review
+            yield self._emit_persistence("Kernel & Boot", "kernel.core_pattern", content, "Crash/core-dump handler", input_path)
+        elif name == "cat_proc_sys_kernel_tainted.txt" and content != "0":
+            yield self._emit_persistence("Rootkit & Kernel Indicators", "Kernel Tainted Flag", content, "/proc/sys/kernel/tainted != 0", input_path)

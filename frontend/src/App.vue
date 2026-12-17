@@ -29,34 +29,41 @@
             <svg class="nav-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
             </svg>
-            Binaires DFIR-ORC
+            Collectors (ORC / UAC)
           </router-link>
 
           <router-link to="/users" class="nav-link" active-class="nav-active">
             <svg class="nav-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" />
             </svg>
-            Utilisateurs & Clés API
+            Users &amp; API Keys
+          </router-link>
+
+          <router-link to="/api-docs" class="nav-link" active-class="nav-active">
+            <svg class="nav-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4" />
+            </svg>
+            API Docs
           </router-link>
         </div>
 
         <!-- User profile & Logout -->
         <div class="user-actions d-flex align-center gap-3">
-          <router-link to="/users" v-if="user" class="user-pill d-flex align-center gap-2 text-decoration-none" title="Mon Profil & Clé API">
+          <router-link to="/users" v-if="user" class="user-pill d-flex align-center gap-2 text-decoration-none" title="My Profile &amp; API Key">
             <div class="user-avatar-dot" :class="{ 'admin-dot': user.is_admin }">
               {{ user.username ? user.username.charAt(0).toUpperCase() : 'U' }}
             </div>
             <div class="user-info-text d-none-sm">
               <span class="user-name">{{ user.username }}</span>
-              <span class="user-role-text">{{ user.is_admin ? 'Admin' : 'Utilisateur' }}</span>
+              <span class="user-role-text">{{ user.is_admin ? 'Admin' : 'User' }}</span>
             </div>
           </router-link>
 
-          <button @click="logout" class="btn btn-secondary btn-sm logout-btn" title="Se déconnecter">
+          <button @click="logout" class="btn btn-secondary btn-sm logout-btn" title="Sign Out">
             <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
             </svg>
-            Déconnexion
+            Sign Out
           </button>
         </div>
       </div>

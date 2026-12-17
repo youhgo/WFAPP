@@ -2,7 +2,6 @@
 import os
 import csv
 import shutil
-import traceback
 import zipfile
 import hashlib
 import re
@@ -97,7 +96,7 @@ class OrcExtractor:
         modules_dir = Path(__file__).parent.parent / "modules"
         for file_path in modules_dir.rglob("*.py"):
             module_name = file_path.stem
-            if module_name in ["__init__", "dispatcher", "legacy_pipeline"]:
+            if module_name in ["__init__", "dispatcher"]:
                 continue
             try:
                 rel_path = file_path.relative_to(modules_dir.parent).with_suffix('')
@@ -153,53 +152,63 @@ class OrcExtractor:
 
         # Initialize patterns and nested archives filters if context is provided
         if self.context is not None:
-            try:
-                self.logger.info("[EXTRACTOR] Loading active pipeline patterns to perform selective extraction", header="INFO")
-                self.enabled_patterns, self.nested_archives_to_extract = self._get_enabled_patterns_and_archives(self.context)
-                self.logger.info(f"[EXTRACTOR] Enabled patterns: {len(self.enabled_patterns)}, Nested archives to extract: {self.nested_archives_to_extract}", header="INFO")
-            except Exception as e:
-                self.logger.warning(f"[EXTRACTOR] Failed to load active pipeline patterns: {e}, falling back to full extraction", header="WARNING")
+            ogre_enabled = self._is_pipeline_enabled(self.context, "ogre_preprocessor")
+            if ogre_enabled:
+                self.logger.info("[EXTRACTOR] Ogre mode active: performing full non-destructive extraction", header="INFO")
+            else:
+                try:
+                    self.logger.info("[EXTRACTOR] Loading active pipeline patterns to perform selective extraction", header="INFO")
+                    self.enabled_patterns, self.nested_archives_to_extract = self._get_enabled_patterns_and_archives(self.context)
+                    self.logger.info(f"[EXTRACTOR] Enabled patterns: {len(self.enabled_patterns)}, Nested archives to extract: {self.nested_archives_to_extract}", header="INFO")
+                except Exception as e:
+                    self.logger.warning(f"[EXTRACTOR] Failed to load active pipeline patterns: {e}, falling back to full extraction", header="WARNING")
 
         # 1. Root archive extraction
         success = self._extract_archive(archive_ext, archive_path, dest_dir)
         if not success:
             return False
 
-        # 2. Loop for recursive extraction of nested archives (created by ORC)
+        # 2. Loop for recursive extraction of nested archives (preserving all files in extracted_raw)
+        processed_archives = set()
         archives_to_extract = True
         while archives_to_extract:
             archives_to_extract = False
             for root, dirs, files in os.walk(dest_dir):
                 for file in files:
                     if file.endswith('.zip') or file.endswith('.7z'):
-                        # Check if this nested archive should be extracted
-                        # Skip if we have selective extraction and this archive is not needed
+                        nested_archive_path = os.path.join(root, file)
+                        if nested_archive_path in processed_archives:
+                            continue
+                        processed_archives.add(nested_archive_path)
+
+                        # Skip if we have selective extraction and this archive is not needed (keep file on disk)
                         if self.nested_archives_to_extract is not None and not any(file.lower() == archive.lower() for archive in self.nested_archives_to_extract):
                             self.logger.info(f"[EXTRACTOR] Skipping nested archive (not needed by active pipelines): {file}", header="INFO", indentation=1)
-                            # Remove the unneeded nested archive to save space
-                            try:
-                                os.remove(os.path.join(root, file))
-                            except OSError:
-                                pass
                             continue
 
-                        nested_archive_path = os.path.join(root, file)
                         nested_ext = os.path.splitext(file)[1]
+                        nested_stem = os.path.splitext(file)[0]
+                        nested_entries = self._list_archive_files(nested_ext, nested_archive_path)
+                        already_nested = bool(nested_entries) and all(
+                            e.replace("\\", "/").startswith(nested_stem + "/") or e.replace("\\", "/") == nested_stem
+                            for e in nested_entries
+                        )
+                        nested_dest_dir = root if already_nested else os.path.join(root, nested_stem)
 
-                        self.logger.info(f"[EXTRACTOR] Extraction of nested archive: {file}", header="INFO",
+                        self.logger.info(f"[EXTRACTOR] Extraction of nested archive: {file} -> {nested_dest_dir}", header="INFO",
                                          indentation=1)
                                          
                         original_password = self.password
                         if file.lower() == "scripts_little.7z":
                             self.password = "avproof"
 
-                        extracted = self._extract_archive(nested_ext, nested_archive_path, root)
+                        extracted = self._extract_archive(nested_ext, nested_archive_path, nested_dest_dir)
                         
                         self.password = original_password
 
                         if extracted:
                             try:
-                                os.remove(nested_archive_path)  # Cleanup after successful extraction
+                                os.remove(nested_archive_path)  # Cleanup archive after successful extraction
                             except OSError:
                                 pass
                             archives_to_extract = True  # Keep searching in case the extracted archive contained others
@@ -277,10 +286,34 @@ class OrcExtractor:
             return True
         return False
 
-    def _extract_archive(self, ext, archive_path, dest_dir):
-        """Internal method managing 7z and Zip extraction logic."""
-        Path(dest_dir).mkdir(parents=True, exist_ok=True)
+    def _get_password_candidates(self):
+        """Return ordered password candidates: configured password first, then 'avproof' as backup."""
+        candidates = []
+        for pwd in (self.password, "avproof"):
+            if pwd and pwd not in candidates:
+                candidates.append(pwd)
+        return candidates or ["avproof"]
 
+    def _extract_archive(self, ext, archive_path, dest_dir):
+        """Internal method managing 7z and Zip extraction logic with default password backup."""
+        Path(dest_dir).mkdir(parents=True, exist_ok=True)
+        last_err = None
+        for pwd in self._get_password_candidates():
+            orig_pwd = self.password
+            self.password = pwd
+            try:
+                if self._extract_archive_with_password(ext, archive_path, dest_dir):
+                    return True
+            except Exception as e:
+                last_err = e
+            finally:
+                self.password = orig_pwd
+        if last_err:
+            self.logger.error(f"[EXTRACTOR] Extraction failed for {archive_path} : {last_err}", header="ERROR", indentation=1)
+        return False
+
+    def _extract_archive_with_password(self, ext, archive_path, dest_dir):
+        """Single-password attempt for 7z/Zip extraction."""
         try:
             targets = None
             if self.enabled_patterns is not None:

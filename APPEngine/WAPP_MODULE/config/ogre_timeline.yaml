@@ -560,3 +560,12 @@ mapping:
     root_name: \\HKLM\\SECURITY
     output:
       - timeline
+
+  # Raw $MFT collected by GetThis / KAPE (standalone files use plugin mft.xml)
+  - original_file_pattern: '.*[/\\]\$MFT$'
+    match_folder_path: true
+    plugin_file: $plugin_folder/mft.xml
+    mapping_label: mft
+    timeout: 3600
+    output:
+      - timeline

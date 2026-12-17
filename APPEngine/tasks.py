@@ -106,7 +106,8 @@ def parse_orc(main_id, content, file_name):
                                                     main_id=main_id,
                                                     artefact_config=artefact_config,
                                                     main_config=parser_config,
-                                                    is_orc = is_orc)
+                                                    is_orc=is_orc)
+        wapp_parser.ctx.archive_type = content.get("archiveType", "ORC")
 
         wapp_parser.do()
 

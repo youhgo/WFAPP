@@ -24,8 +24,6 @@ class ArtefactDispatcher:
 
         for file_path in sorted(modules_dir.glob("*_pipeline.py")):
             module_name = file_path.stem
-            if module_name == "legacy_pipeline":
-                continue
             try:
                 importlib.import_module(f".{module_name}", package=__package__)
             except Exception as e:

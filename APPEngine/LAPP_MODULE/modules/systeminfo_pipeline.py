@@ -21,6 +21,8 @@ class UacSystemInfoPipeline(BaseArtefactPipeline):
         "passwd": [r"\[root\]/etc/passwd$"],
         "group": [r"\[root\]/etc/group$"],
         "os_release": [r"\[root\]/etc/os-release$"],
+        "env": [r"live_response/system/env\.txt$"],
+        "sysctl": [r"live_response/system/sysctl_-a\.txt$"],
     }
 
     def __init__(self, context: LappContext):

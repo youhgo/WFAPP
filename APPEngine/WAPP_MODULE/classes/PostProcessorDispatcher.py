@@ -43,7 +43,7 @@ class PostProcessorDispatcher:
         # Instantiate post-processors authorized by config
         for config_key, processor_class in POSTPROCESSOR_REGISTRY.items():
             # For post-processors, the config is often just a boolean or 1/0 at the root of main_config, or in a sub-dict.
-            # In api_parse, we send { 'elk': 1, 'plaso': 1, ... }
+            # In api_parse, we send { 'elk': 1, 'wazuh': 1, 'ogre_timeline': 1, ... }
             default_state = getattr(processor_class, 'default_enabled', False)
             raw_val = cfg.get(config_key, default_state)
             if isinstance(raw_val, str):

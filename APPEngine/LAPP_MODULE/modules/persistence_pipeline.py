@@ -70,6 +70,10 @@ class UacPersistencePipeline(BaseArtefactPipeline):
             r"live_response/containers/docker_inspect_.*\.txt$",
             r"\[root\]/etc/apt/apt\.conf\.d/",
         ],
+        "rootkit_kernel_checks": [
+            r"live_response/process/hidden_pids_for_ps_command\.txt$",
+            r"live_response/system/(bpftool_prog_list|ls_-la_sys_fs_bpf|lsmod|modules_tainting_the_kernel(_dmesg)?|core_pattern|cat_proc_sys_kernel_tainted)\.txt$",
+        ],
     }
 
     def __init__(self, context: LappContext):

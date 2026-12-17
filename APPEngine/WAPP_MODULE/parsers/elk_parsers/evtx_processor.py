@@ -2,11 +2,48 @@
 # -*- coding: utf-8 -*-
 
 import json
-from datetime import datetime
+from datetime import datetime, timezone
 import os
 import re
 from .base_processor import BaseFileProcessor
-import sys
+
+
+def _to_snake_case(name: str) -> str:
+    s1 = re.sub(r'(.)([A-Z][a-z]+)', r'\1_\2', name)
+    return re.sub(r'([a-z0-9])([A-Z])', r'\1_\2', s1).lower()
+
+
+class _FlexDict(dict):
+    """Dict wrapper allowing PascalCase/camelCase lookups on Ogre snake_case dicts."""
+
+    def _resolve_key(self, key):
+        if super().__contains__(key):
+            return key
+        if isinstance(key, str):
+            snake = _to_snake_case(key)
+            if super().__contains__(snake):
+                return snake
+            low = key.lower()
+            if super().__contains__(low):
+                return low
+        return None
+
+    def __contains__(self, key):
+        return self._resolve_key(key) is not None
+
+    def __getitem__(self, key):
+        resolved = self._resolve_key(key)
+        if resolved is None:
+            raise KeyError(key)
+        val = super().__getitem__(resolved)
+        return _FlexDict(val) if isinstance(val, dict) and not isinstance(val, _FlexDict) else val
+
+    def get(self, key, default=None):
+        resolved = self._resolve_key(key)
+        if resolved is None:
+            return default
+        val = super().__getitem__(resolved)
+        return _FlexDict(val) if isinstance(val, dict) and not isinstance(val, _FlexDict) else val
 
 class EvtxHandler:
     """
@@ -56,13 +93,23 @@ class EvtxHandler:
         }
 
     def _get_system_data(self, raw_log: dict) -> dict:
-        return raw_log.get("Event", {}).get("System", {})
+        if "data" in raw_log and isinstance(raw_log["data"], dict):
+            return _FlexDict(raw_log["data"].get("system") or {})
+        return _FlexDict(raw_log.get("Event", {}).get("System") or {})
 
     def _get_event_data(self, raw_log: dict) -> dict:
-        return raw_log.get("Event", {}).get("EventData", {})
+        if "data" in raw_log and isinstance(raw_log["data"], dict):
+            data_block = raw_log["data"]
+            ev_data = data_block.get("event_data")
+            if not ev_data and isinstance(data_block.get("user_data"), dict):
+                ev_data = data_block["user_data"].get("event_data") or data_block["user_data"]
+            return _FlexDict(ev_data or {})
+        return _FlexDict(raw_log.get("Event", {}).get("EventData") or {})
 
     def _get_user_data(self, raw_log: dict) -> dict:
-        return raw_log.get("Event", {}).get("UserData", {})
+        if "data" in raw_log and isinstance(raw_log["data"], dict):
+            return _FlexDict(raw_log["data"].get("user_data") or {})
+        return _FlexDict(raw_log.get("Event", {}).get("UserData") or {})
 
     def _clean_ip(self, ip_str: str):
         if not ip_str or ip_str in ["-", "LOCAL", "unknown"]:
@@ -70,16 +117,21 @@ class EvtxHandler:
         return ip_str if (':' in ip_str or '.' in ip_str) else None
 
     def _format_timestamp(self, time_str: str) -> str:
-        if not time_str: return datetime.utcnow().isoformat() + "Z"
-        if '.' in time_str and len(time_str.split('.')[1]) > 7: time_str = time_str[:-2] + 'Z'
+        if not time_str:
+            return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
         try:
-            return datetime.strptime(time_str, "%Y-%m-%dT%H:%M:%S.%f%z").isoformat()
-        except ValueError:
-            return datetime.strptime(time_str, "%Y-%m-%dT%H:%M:%SZ").isoformat()
+            dt = datetime.fromisoformat(str(time_str).replace("Z", "+00:00"))
+            if dt.tzinfo is None:
+                dt = dt.replace(tzinfo=timezone.utc)
+            else:
+                dt = dt.astimezone(timezone.utc)
+            return dt.strftime("%Y-%m-%dT%H:%M:%S.%fZ")
+        except (ValueError, TypeError):
+            return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
 
     def _create_base_document(self, raw_log: dict) -> dict:
         system_data = self._get_system_data(raw_log)
-        time_created = system_data.get("TimeCreated", {}).get("SystemTime")
+        time_created = system_data.get("TimeCreated", {}).get("SystemTime") or raw_log.get("timestamp")
         event_id_value = system_data.get("EventID", 0)
         final_event_id = 0
         if isinstance(event_id_value, dict):
@@ -93,9 +145,11 @@ class EvtxHandler:
                 final_event_id = int(event_id_value)
             except (ValueError, TypeError):
                 pass
+        provider_obj = system_data.get("Provider", {})
+        provider_name = provider_obj.get("Name") or provider_obj.get("provider_name")
         base_doc = {"@timestamp": self._format_timestamp(time_created),
-                    "host": {"name": system_data.get("Computer")},
-                    "winlog": {"provider_name": system_data.get("Provider", {}).get("Name"),
+                    "host": {"name": system_data.get("Computer") or raw_log.get("metadata", {}).get("computer")},
+                    "winlog": {"provider_name": provider_name,
                                "event_id": final_event_id,
                                "channel": system_data.get("Channel")},
                     "event": {"kind": "event",
@@ -427,7 +481,8 @@ from ...classes.elk_registry import register_elk_processor
 @register_elk_processor("evtx")
 class EvtxJsonProcessor(BaseFileProcessor):
     DEFAULT_PATTERNS = {
-        r'.*\.evtx\.jsonl$': "evtx"
+        r'^.*\.windows_events\.jsonl$': "evtx",
+        r'^.*\.evtx\.jsonl$': "evtx",
     }
 
     def __init__(self, case_name="unknown", machine_name="unknown"):
@@ -447,23 +502,24 @@ class EvtxJsonProcessor(BaseFileProcessor):
             'app_experience': self._process_app_exp_log
         }
         self.LOG_FILE_MAP = {
-            r'(\d+_)?Security\.evtx\.json?': "security",
-            r'(\d+_)?System\.evtx\.json?': "system",
-            r'^Security\.evtx\.json?': "security",
-            r'^System\.evtx\.json?': "system",
-            r'.*Microsoft-Windows-TaskScheduler.*Operational\.evtx\.json?': "taskScheduler",
-            r'.*Microsoft-Windows-TerminalServices-RemoteConnectionManager.*Operational\.evtx\.json?': "rdp_remote",
-            r'.*Microsoft-Windows-TerminalServices-LocalSessionManager.*Operational\.evtx\.json': "rdp_local",
-            r'.*Microsoft-Windows-Bits-Client.*Operational\.evtx\.json': "bits",
-            r'.*Microsoft-Windows-PowerShell.*Operational\.evtx\.json': "powershell_operational",
-            r'.*Windows PowerShell\.evtx\.json?': "windows_powershell",
-            r'.*Microsoft-Windows-WMI-Activity.*Operational\.evtx\.json': "wmi",
-            r'.*Microsoft-Windows-Windows.Defender.*Operational\.evtx\.json?': "windefender",
-            r'.*Microsoft-Windows-Application-Experience.*\.evtx\.json?': "app_experience"
+            r'(?:^|_)Security\.evtx': "security",
+            r'(?:^|_)System\.evtx': "system",
+            r'Microsoft-Windows-TaskScheduler.*Operational\.evtx': "taskScheduler",
+            r'Microsoft-Windows-TerminalServices-RemoteConnectionManager.*Operational\.evtx': "rdp_remote",
+            r'Microsoft-Windows-TerminalServices-LocalSessionManager.*Operational\.evtx': "rdp_local",
+            r'Microsoft-Windows-Bits-Client.*Operational\.evtx': "bits",
+            r'Microsoft-Windows-PowerShell.*Operational\.evtx': "powershell_operational",
+            r'Windows[_ ]PowerShell\.evtx': "windows_powershell",
+            r'Microsoft-Windows-WMI-Activity.*Operational\.evtx': "wmi",
+            r'Microsoft-Windows-Windows[_ ]Defender.*Operational\.evtx': "windefender",
+            r'Microsoft-Windows-Application-Experience.*\.evtx': "app_experience"
         }
 
     def _get_event_id(self, raw_log: dict) -> int:
-        event_id_value = raw_log.get("Event", {}).get("System", {}).get("EventID", 0)
+        if "data" in raw_log and isinstance(raw_log["data"], dict):
+            event_id_value = raw_log["data"].get("system", {}).get("event_id", 0)
+        else:
+            event_id_value = raw_log.get("Event", {}).get("System", {}).get("EventID", 0)
         try:
             if isinstance(event_id_value, dict):
                 id_val = event_id_value.get("Value") or event_id_value.get("#text")
@@ -530,8 +586,8 @@ class EvtxJsonProcessor(BaseFileProcessor):
         """Helper to process a list of records."""
         for i, record in enumerate(records):
             try:
-                if "Event" in record:
-                    processed_log = processor_method(record)
+                if "data" in record or "Event" in record:
+                    processed_log = self.inject_wapp_info(processor_method(record))
                     yield processed_log, "evtx"
             except Exception as e:
                 print(f"\n[Attention] Impossible de traiter l'enregistrement EVTX #{i + 1}. Erreur: {e}\n")
@@ -551,25 +607,28 @@ class EvtxJsonProcessor(BaseFileProcessor):
         print(f"    -> Type de log détecté : {log_type}. Utilisation du processeur : {processor_method.__name__}")
 
         with open(filepath, 'r', encoding='utf-8', errors='ignore') as f:
-            try:
-                # Essayer de lire comme un JSON complet d'abord
-                all_data = json.load(f)
-                records = all_data if isinstance(all_data, list) else [all_data]
-                print(f"    -> Fichier détecté comme JSON complet.")
-                yield from self._yield_from_records(records, processor_method)
-            except json.JSONDecodeError:
-                # Si ça échoue, on suppose que c'est du JSON Lines
-                print(f"    -> Fichier détecté comme JSON Lines.")
-                f.seek(0)
-                for line_num, line in enumerate(f, 1):
-                    stripped_line = line.strip()
-                    if not stripped_line: continue
-                    try:
-                        raw_log_data = json.loads(stripped_line)
-                        if "Event" in raw_log_data:
-                            processed_log = processor_method(raw_log_data)
-                            yield processed_log, "evtx"
-                    except Exception as e:
-                        print(
-                            f"\n[Attention] Impossible de traiter la ligne {line_num}. Erreur: {e}\nLigne: {stripped_line}\n")
+            for line_num, line in enumerate(f, 1):
+                stripped_line = line.strip()
+                if not stripped_line:
+                    continue
+                try:
+                    raw_log_data = json.loads(stripped_line)
+                    if isinstance(raw_log_data, list):
+                        yield from self._yield_from_records(raw_log_data, processor_method)
+                    elif isinstance(raw_log_data, dict) and ("data" in raw_log_data or "Event" in raw_log_data):
+                        processed_log = self.inject_wapp_info(processor_method(raw_log_data))
+                        yield processed_log, "evtx"
+                except json.JSONDecodeError:
+                    if line_num == 1:
+                        # Fallback si le fichier est un JSON multi-lignes complet
+                        f.seek(0)
+                        try:
+                            all_data = json.load(f)
+                            records = all_data if isinstance(all_data, list) else [all_data]
+                            yield from self._yield_from_records(records, processor_method)
+                        except Exception as e:
+                            print(f"\n[Attention] Impossible de parser le fichier EVTX {filename}: {e}\n")
+                        break
+                except Exception as e:
+                    print(f"\n[Attention] Impossible de traiter la ligne {line_num} de {filename}. Erreur: {e}\n")
 

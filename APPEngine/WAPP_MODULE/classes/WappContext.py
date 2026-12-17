@@ -1,5 +1,4 @@
 import json
-import os
 from datetime import datetime
 from pathlib import Path
 
@@ -18,11 +17,6 @@ class WappContext:
         self.machine_name = machine_name or "no_name"
         self.separator = separator
         self.main_id = main_id or self.machine_name
-
-        # Tools
-        self.tool_path = os.environ.get("TOOL_PATH", "/python-docker/WAPP_MODULE/utils")
-        self.evtx_dump_path = os.path.join(self.tool_path, "evtx_dump")
-        self.analyze_mft_tool_path = "/python-docker/analyzeMFT/analyzeMFT.py"
 
         # Dates & Base folders
         self.current_date = datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%S")

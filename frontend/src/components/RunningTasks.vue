@@ -8,25 +8,25 @@
       Loading tasks...
     </div>
 
-    <div v-else-if="tasks.length === 0" class="empty-state text-center py-6">
+    <div v-else-if="tasks.length === 0" class="empty-state text-center">
       <div class="empty-icon mb-2">📦</div>
       <h3 class="text-lg font-bold text-muted m-0">No active tasks</h3>
-      <p class="text-sm text-muted mt-1">Submit a new analysis from the dashboard.</p>
+      <p class="text-sm text-muted mt-1">Submit a new analysis from the form on the left.</p>
     </div>
 
     <div v-else class="tasks-list d-flex flex-col gap-3">
       <div v-for="task in tasks" :key="task.id" class="task-card">
-        <div class="task-header d-flex justify-between align-center">
-          <div class="d-flex flex-col">
-            <h4 class="task-title font-bold m-0" :title="task.archive_name">
+        <div class="task-header d-flex justify-between align-center gap-2">
+          <div class="d-flex flex-col" style="min-width: 0; flex: 1;">
+            <h4 class="task-title font-bold m-0 truncate" :title="task.archive_name">
               {{ truncate(task.archive_name, 35) }}
-              <span class="text-xs font-normal text-muted ml-2">({{ formatName(task.name) }})</span>
+              <span class="text-xs font-normal text-muted ml-1">({{ formatName(task.name) }})</span>
             </h4>
-            <p class="task-id text-xs text-muted m-0 mt-1 font-mono">{{ task.id }}</p>
+            <p class="task-id text-xs text-muted m-0 mt-1 font-mono truncate">{{ task.id }}</p>
           </div>
-          <div class="d-flex align-center gap-2">
-            <button @click="openLogModal(task.id)" class="btn btn-secondary btn-sm action-btn" title="View Live Logs">📄 Logs</button>
-            <button @click="killTask(task.id)" class="btn btn-danger btn-sm action-btn" title="Delete Task">🗑️ Delete</button>
+          <div class="d-flex align-center gap-1 shrink-0">
+            <button @click="openLogModal(task.id)" class="btn btn-secondary btn-sm" title="View Live Logs">Logs</button>
+            <button @click="killTask(task.id)" class="btn btn-danger btn-sm" title="Delete Task">Delete</button>
           </div>
         </div>
         
@@ -56,18 +56,18 @@
     <div v-if="isLogModalOpen" class="modal-overlay" @click.self="closeLogModal">
       <div class="modal-content glass-panel d-flex flex-col">
         <div class="modal-header d-flex justify-between align-center mb-3">
-          <div class="d-flex align-center gap-4">
+          <div class="d-flex align-center gap-3 flex-wrap">
             <h3 class="text-lg font-bold m-0">Live Logs <span class="text-xs text-muted font-normal ml-2">{{ activeLogTaskId }}</span></h3>
             
-            <div class="d-flex align-center gap-2">
-              <label class="switch shrink-0" style="transform: scale(0.8);">
+            <div class="d-flex align-center gap-1">
+              <label class="switch">
                 <input type="checkbox" v-model="autoScrollEnabled" />
                 <span class="slider"></span>
               </label>
               <span class="text-xs font-medium text-muted">Auto-scroll</span>
             </div>
           </div>
-          <button @click="closeLogModal" class="close-btn text-muted hover:text-white">✕</button>
+          <button @click="closeLogModal" class="btn btn-ghost btn-sm" title="Close">✕</button>
         </div>
         <div class="modal-body flex-1">
           <pre class="log-output custom-scrollbar" ref="logContainer">{{ currentLogContent || 'Loading logs...' }}</pre>
@@ -300,35 +300,29 @@ defineExpose({
 }
 
 .empty-state {
-  border: 1px dashed rgba(51, 65, 85, 0.5);
-  border-radius: 0.75rem;
-  background: rgba(30, 41, 59, 0.2);
+  border: 1px dashed rgba(148, 163, 184, 0.22);
+  border-radius: var(--radius-lg);
+  padding: 2.5rem 1.5rem;
+  background: rgba(15, 23, 42, 0.35);
 }
 
 .empty-icon {
-  font-size: 2.5rem;
-  opacity: 0.5;
+  font-size: 2.25rem;
+  opacity: 0.55;
 }
 
 .task-card {
-  background: rgba(30, 41, 59, 0.6);
-  border: 1px solid rgba(51, 65, 85, 0.6);
-  border-radius: 0.75rem;
-  padding: 1.25rem;
-  transition: all 0.2s;
-  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+  background: rgba(15, 23, 42, 0.55);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  padding: 1.15rem 1.25rem;
+  transition: var(--transition);
+  box-shadow: var(--shadow-sm);
 }
 
 .task-card:hover {
-  background: rgba(30, 41, 59, 0.8);
-  border-color: rgba(99, 102, 241, 0.4);
-}
-
-.action-btn {
-  border-radius: 0.5rem;
-  padding: 0.35rem 0.75rem;
-  font-weight: 600;
-  font-size: 0.8rem;
+  background: rgba(30, 41, 59, 0.72);
+  border-color: rgba(129, 140, 248, 0.38);
 }
 
 .status-badge {
@@ -449,50 +443,5 @@ defineExpose({
 }
 .custom-scrollbar::-webkit-scrollbar-thumb:hover {
   background: rgba(71, 85, 105, 1);
-}
-
-/* Switch (Slider) */
-.switch {
-  position: relative;
-  display: inline-block;
-  width: 44px;
-  height: 24px;
-}
-.switch input { 
-  opacity: 0;
-  width: 0;
-  height: 0;
-}
-.slider {
-  position: absolute;
-  cursor: pointer;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background-color: rgba(51, 65, 85, 0.8);
-  transition: .3s;
-  border-radius: 24px;
-  border: 1px solid rgba(255, 255, 255, 0.05);
-}
-.slider:before {
-  position: absolute;
-  content: "";
-  height: 18px;
-  width: 18px;
-  left: 3px;
-  bottom: 2px;
-  background-color: #94a3b8;
-  transition: .3s;
-  border-radius: 50%;
-  box-shadow: 0 2px 4px rgba(0,0,0,0.2);
-}
-input:checked + .slider {
-  background-color: rgba(16, 185, 129, 0.2);
-  border-color: rgba(16, 185, 129, 0.4);
-}
-input:checked + .slider:before {
-  transform: translateX(20px);
-  background-color: #10b981;
 }
 </style>

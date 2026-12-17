@@ -28,6 +28,7 @@ class UacLogsPipeline(BaseArtefactPipeline):
         "apport": [r"\[root\]/var/log/apport\.log(\.\d+)?(\.gz)?$"],
         "cups_access": [r"\[root\]/var/log/cups/access_log(\.\d+)?(\.gz)?$"],
         "cloud_init": [r"\[root\]/var/log/cloud-init\.log(\.\d+)?(\.gz)?$"],
+        "audit_log": [r"\[root\]/var/log/audit/audit\.log(\.\d+)?(\.gz)?$"],
         "utmp_wtmp": [r"\[root\]/var/log/(wtmp|btmp|utmp)(\.\d+)?$"],
     }
 

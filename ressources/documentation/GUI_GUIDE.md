@@ -1,104 +1,81 @@
 # WFAPP - Graphical User Interface (GUI) Guide
 
-Welcome to the WFAPP GUI Guide. This document provides a visual and functional overview of the WFAPP Portal, detailing how analysts and administrators can interact with the platform.
-
-
----
-
-## 1. Login Page
-The secure entry point to the WFAPP Portal.
-
-
-<p align="center">
- <img src="../images/login.png" width="600" height="600" alt="Login Page">
-</p>
-
-* **Overview:** 
- * Secures the forensic environment from unauthorized access.
- * Once authenticated, you will be seamlessly redirected to the main dashboard.
+Welcome to the WFAPP Web Portal guide. The interface is built with Vue 3 and provides a unified dark-slate glassmorphism dashboard for Windows (DFIR-ORC / KAPE) and Linux (UAC) investigations.
 
 ---
 
-## 2. Dashboard: File Uploader
-The primary interface for submitting and configuring forensic archives for analysis.
+## 1. Navigation Bar
 
-<p align="center">
- <img src="../images/mainGui.png" width="600" height="600" alt="Main Gui">
-</p>
-
-
-* **Key Features:**
- * **Case Information:** Define the **Case Name** and **Machine Name** which are strictly used to index and group your data in the SIEM (Elasticsearch/Wazuh).
- * **Archive Type:** Select between ORC, KAPE, and UAC. The interface dynamically disables incompatible parsing modules based on your selection.
- * **Ogre Mode:** Switch between `Full Parsing` (runs specialized Ogre pipelines for deep artifact analysis) and `Timeline (CSV)` (generates unified CSV timeline).
- * **Module Selection Grid:** Visually toggle specific plugins across 6 boxes: Pre-processing, Parsing, Post-processing, Plaso & Derivatives, SIEM Exports, and Ogre Config.
- * **Dynamic Ogre Dependencies:** Deactivating the main Ogre Preprocessor (`module-ogre`) in Box 1 automatically disables and unchecks all dependent Ogre parsers (`ogre_mft`, `ogre_disk`, `ogre_event`, `ogre_generic`, etc.).
- * **On-The-Fly Ogre YAML Config:** Use the "6. Ogre Config" panel to enable/disable specific plugin mappings (such as `Amcache`, `Autoruns`, `Browser History`) directly in `ogre.yaml` in real time.
- * **Module Help:** Click on "Module Help" to view documentation directly generated from the python backend (including `Recommended` tags).
+The top navigation bar gives quick access to all portal sections:
+- **Dashboard (`/`)**: Upload archives, configure parsers, and monitor running tasks with live logs.
+- **Collectors (ORC / UAC) (`/downloads`)**: Download packaged Windows DFIR-ORC executables and the Linux UAC collector along with deployment commands.
+- **Users & API Keys (`/users`)**: View your profile, generate/revoke your personal API key, and administer accounts (admin only).
+- **API Docs (`/api-docs`)**: Interactive REST API reference with live cURL payload generator.
 
 ---
 
-## 3. Dashboard: Log Viewer
-Monitor the backend execution of your forensic pipelines.
+## 2. Login Page
 
 <p align="center">
- <img src="../images/log_viewer.png" width="600" height="600" alt="Log Viewer">
+ <img src="../images/login.png" width="600" alt="Login Page">
 </p>
 
-
-* **Key Features:**
- * Enter a **Task ID** (provided when you start an analysis) to fetch raw stdout logs.
- * Essential for tracking progress or debugging pipeline errors.
+- Secures the forensic portal using session cookies (`Flask-Login`).
+- Initial admin credentials are configured via `WAPP_ADMIN_USER` / `WAPP_ADMIN_PASSWORD` in `.env` (or auto-generated in `wapp_api` logs on first boot).
 
 ---
 
-## 4. Dashboard: Running Tasks
-A global view of what the platform is currently processing.
+## 3. Dashboard: Upload & Parser Configuration
 
+The Dashboard is split into two balanced areas: **Collection Submission** on the left and **Running Tasks** on the right. Use the top platform switcher to toggle between **Windows (DFIR-ORC / KAPE)** and **Linux (UAC)**.
 
-<p align="center">
- <img src="../images/tasks_status.png" width="600" height="600" alt="Running Tasks">
-</p>
+### A. Windows (DFIR-ORC / KAPE) Tab
+- **Case Metadata**:
+  - **Case Name** & **Machine Name**: Used to organize `work/<case>/<machine>_<ts>/` and name SIEM indices (`wapp_<case>_<machine>_<category>`).
+  - **Collection Type**: Choose **DFIR-ORC (.7z / .zip)** or **KAPE / Raw Folder**. Selecting **KAPE** automatically switches DFIR-Ogre to `ogre_kape.yaml` and disables ORC-only modules (`ogre_timeline`, `rename_from_orc`).
+  - **Archive Password (optional)**: Custom decryption password (defaults to `avproof`).
+- **Hidden Mandatory Engine Steps**:
+  - Archive extraction (`extract`), DFIR-Ogre execution (`ogre_preprocessor`), and the generic Ogre fallback parser (`ogre_generic`) run automatically in the background and are hidden from the UI to keep the form uncluttered.
+- **5 Parser & Export Cards** (with active/total counters, **All** / **None** quick toggles, **Recommended** preset, and non-overlapping **`ⓘ` hover tooltips** showing each module's description):
+  1. **Pre-processing (Optional)**: *Reconstruct Windows Folder Tree* (`restore`), *Rename ORC Files via GetThis* (`rename_from_orc`).
+  2. **DFIR-Ogre Parsers**: `ogre_evtx`, `ogre_hive`, `ogre_mft`, `ogre_disk`, `ogre_process`, `ogre_lnk`, `ogre_prefetch`, `ogre_srum`, `ogre_webhistory`, `ogre_systeminfo`.
+  3. **Complementary Parsers**: `process`, `network`, `system_info`, `scripts`, `forensic_extras`.
+  4. **Post-processing**: *Full Timeline (DFIR-Ogre)* (`ogre_timeline`, ORC-only), *Unified Small Timeline (CSV)* (`create_timeline`), *CSV Deduplication* (`clean_duplicates`).
+  5. **SIEM Exports**: *Ship to Wazuh (Vector)* (`wazuh`), *Ship to Elasticsearch (Vector)* (`elk`).
+- **Custom DFIR-Ogre YAML (Optional)**: Drop a `.yaml` / `.yml` file (validated client-side before upload) to override the default Ogre mapping configuration.
 
-
-* **Key Features:**
- * Lists all active and pending tasks running on the infrastructure.
- * Displays the **real-time status** (e.g., `STARTED`, `PENDING`, `SUCCESS`, `FAILURE`) directly on each task card.
- * Displays the **name of the uploaded archive** being processed.
- * Includes a **Kill** button (with a confirmation modal) allowing administrators or users to forcefully interrupt a stuck or erroneous task.
-
----
-
-## 5. Dashboard: Download DFIR-ORC
-Direct access to collection binaries.
-
-
-<p align="center">
- <img src="../images/download_orcx.png" width="600" height="600" alt="Download DFIR-ORC">
-</p>
-
-
-* **Key Features:**
- * **Classic Config:** Standard collection profile.
- * **Offline Mode:** Optimized for endpoint collection without network transmission.
- * **WMemory:** Specific configuration for RAM acquisition.
+### B. Linux (UAC) Tab
+- **Auto-Detected Machine Name**: Dropping a UAC archive named `uac-<hostname>-...` automatically fills **Machine Name** if empty.
+- **Modules & Post-processing** (with `ⓘ` hover tooltips):
+  1. **UAC Artifact Parsers**: `bodyfile`, `uac_systeminfo`, `uac_process`, `uac_network`, `uac_history`, `uac_logs`, `uac_journald` (optional), `uac_persistence`, `uac_packages`.
+  2. **Timeline & SIEM**: *Unified UAC Timeline (CSV)* (`uac_timeline`) and *Ship Timeline to SIEM* (`siem_timeline`, exports `*.timeline.csv` for Vector). `live_response/` is always copied automatically to `parsed/live_response/`.
 
 ---
 
-## 6. Profile & Administration
-The management hub for user accounts and programmatic API access.
+## 4. Running Tasks & Live Logs
 
+- Displays active and queued Celery jobs with real-time progress bars parsed from worker output.
+- **Logs**: Opens the **Live Logs** modal streaming `<task_id>_running.log` with an **Auto-scroll** toggle.
+- **Delete**: Terminates an active/stuck task immediately (`SIGKILL`).
 
+---
 
-<p align="center">
- <img src="../images/user_management.png" width="600" height="600" alt="Profile and Administration">
-</p>
+## 5. Collectors (ORC / UAC)
 
+Provides direct download buttons (with live file sizes) for:
+- **DFIR-ORC Classic (`DFIR-Orc.exe`)**
+- **DFIR-ORC Offline (`DFIR-Orc_offline.exe`)**
+- **DFIR-ORC WMemory (`DFIR-Orc_wmem.exe`)**
+- **UAC Collector (`uac.zip`)**
 
-* **My Profile (All Users):**
- * View your current role (Standard User / Administrator).
- * Reveal, **Generate**, or **Revoke** your personal API Key for use with external scripts or DFIR-ORC auto-ingestion.
-* **User Administration (Admins Only):**
- * Displayed seamlessly below the profile if the user has admin rights.
- * Allows creating new users and deleting existing ones.
- * The **Manage** button opens a modal to forcefully change a user's password, toggle admin rights, or intervene on their API key (including setting a specific custom key).
+Also includes tabs for PowerShell/CMD commands, Bulk Ingestion (`bulk_ingest/`), and collection best practices.
+
+---
+
+## 6. Users, API Keys & API Docs
+
+- **Users & API Keys (`/users`)**:
+  - View your role and reveal/copy/regenerate/revoke your personal API key, with a ready-to-use `cURL` snippet.
+  - Administrators can filter, add, edit (password, role, API key), and delete user accounts.
+- **API Docs (`/api-docs`)**:
+  - Searchable, categorized REST API documentation with a live cURL payload generator (`Windows ORC`, `Windows KAPE`, `Linux UAC`).

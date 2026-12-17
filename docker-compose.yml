@@ -109,7 +109,6 @@ services:
     environment:
       CELERY_BROKER_URL: ${REDIS_URL}
       CELERY_RESULT_BACKEND: ${REDIS_URL}
-      TOOL_PATH: "/python-docker/WAPP_MODULE/utils"
 
       ELK_HOST: ${ELK_HOST}
       ELK_PORT: ${ELK_PORT}

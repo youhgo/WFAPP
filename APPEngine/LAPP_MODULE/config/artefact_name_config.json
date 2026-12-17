@@ -10,7 +10,9 @@
       "hostname": ["live_response/network/hostname\\.txt$", "live_response/network/hostnamectl\\.txt$"],
       "passwd": ["\\[root\\]/etc/passwd$"],
       "group": ["\\[root\\]/etc/group$"],
-      "os_release": ["\\[root\\]/etc/os-release$"]
+      "os_release": ["\\[root\\]/etc/os-release$"],
+      "env": ["live_response/system/env\\.txt$"],
+      "sysctl": ["live_response/system/sysctl_-a\\.txt$"]
     },
     "uac_process": {
       "ps_lstart": ["live_response/process/ps_-axo_pid_user_lstart_args\\.txt$"],
@@ -25,13 +27,19 @@
       "lsof_net": ["live_response/network/lsof_-nPli\\.txt$"],
       "ip_addr": ["live_response/network/ip_addr_show\\.txt$"],
       "ip_route": ["live_response/network/ip_route_show\\.txt$"],
+      "ip_neighbor": ["live_response/network/ip_neighbor_show\\.txt$"],
+      "firewall": ["live_response/network/(ip6?tables.*|nft_list_ruleset|ufw_status_verbose)\\.txt$"],
       "hosts": ["\\[root\\]/etc/hosts$"]
     },
     "uac_history": {
       "shell_history": ["/home/.*/\\.(bash_history|zsh_history|sh_history)$", "/root/\\.(bash_history|zsh_history|sh_history)$"],
+      "user_artifacts": [
+        "/(home/[^/]+|root)/(\\.lesshst|\\.viminfo|\\.python_history|\\.mysql_history|\\.psql_history|\\.wget-hsts)$",
+        "/(home/[^/]+|root)/.*/recently-used\\.xbel$"
+      ],
       "last": ["live_response/system/last\\.txt$", "live_response/system/lastb_-i\\.txt$"],
       "lastlog": ["live_response/system/lastlog\\.txt$"],
-      "authorized_keys": ["/\\.ssh/authorized_keys$"]
+      "authorized_keys": ["/\\.ssh/(authorized_keys|known_hosts)$"]
     },
     "uac_logs": {
       "auth_log": ["\\[root\\]/var/log/(auth\\.log|secure)(\\.\\d+)?(\\.gz)?$"],
@@ -47,6 +55,7 @@
       "apport": ["\\[root\\]/var/log/apport\\.log(\\.\\d+)?(\\.gz)?$"],
       "cups_access": ["\\[root\\]/var/log/cups/access_log(\\.\\d+)?(\\.gz)?$"],
       "cloud_init": ["\\[root\\]/var/log/cloud-init\\.log(\\.\\d+)?(\\.gz)?$"],
+      "audit_log": ["\\[root\\]/var/log/audit/audit\\.log(\\.\\d+)?(\\.gz)?$"],
       "utmp_wtmp": ["\\[root\\]/var/log/(wtmp|btmp|utmp)(\\.\\d+)?$"]
     },
     "uac_persistence": {
@@ -103,6 +112,10 @@
       "containers_apps": [
         "live_response/containers/docker_inspect_.*\\.txt$",
         "\\[root\\]/etc/apt/apt\\.conf\\.d/"
+      ],
+      "rootkit_kernel_checks": [
+        "live_response/process/hidden_pids_for_ps_command\\.txt$",
+        "live_response/system/(bpftool_prog_list|ls_-la_sys_fs_bpf|lsmod|modules_tainting_the_kernel(_dmesg)?|core_pattern|cat_proc_sys_kernel_tainted)\\.txt$"
       ]
     },
     "uac_packages": {
@@ -111,6 +124,9 @@
       "pip": ["live_response/packages/pip_list\\.txt$"],
       "docker_containers": ["live_response/containers/docker_container_ls_--all_--size\\.txt$"],
       "docker_images": ["live_response/containers/docker_image_ls_--all\\.txt$"]
+    },
+    "uac_journald": {
+      "journal": ["\\[root\\]/var/log/journal/.*\\.journal$"]
     }
   }
 }

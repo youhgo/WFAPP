@@ -8,18 +8,18 @@
             <svg class="header-icon text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
             </svg>
-            Binaires &amp; Collecteurs DFIR (ORC / UAC)
+            DFIR Collectors &amp; Binaries (ORC / UAC)
           </h1>
           <p class="text-muted mt-1">
-            Téléchargez les collecteurs DFIR-ORC (Windows x64) et UAC (Linux / Unix) pré-packagés selon vos scénarios d'intervention.
+            Download pre-packaged DFIR-ORC (Windows x64) and UAC (Linux / Unix) collectors tailored to your incident response workflows.
           </p>
         </div>
         <div class="d-flex align-center gap-2">
-          <button @click="fetchBinariesInfo" class="btn btn-secondary btn-sm" title="Vérifier la disponibilité">
+          <button @click="fetchBinariesInfo" class="btn btn-secondary btn-sm" title="Check availability">
             <svg class="w-4 h-4 mr-1" :class="{ 'animate-spin': isLoading }" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
             </svg>
-            Actualiser
+            Refresh
           </button>
         </div>
       </div>
@@ -59,23 +59,23 @@
           <h3 class="text-xl font-bold text-white mb-1">DFIR-ORC Classic</h3>
           <p class="text-xs font-mono text-indigo-300 mb-3">DFIR-Orc.exe</p>
           <p class="text-sm text-slate-300 mb-4 leading-relaxed">
-            Configuration standard complète pour les systèmes connectés. Collecte l'ensemble des artefacts critiques du système d'exploitation Windows.
+            Full standard configuration for online systems. Collects all critical Windows operating system forensic artifacts.
           </p>
 
           <!-- Feature Tags -->
           <div class="tags-container mb-4">
             <span class="tag-pill">$MFT</span>
-            <span class="tag-pill">Journaux EVTX</span>
-            <span class="tag-pill">Registres SAM/SYS</span>
+            <span class="tag-pill">EVTX Logs</span>
+            <span class="tag-pill">SAM/SYS Hives</span>
             <span class="tag-pill">Autoruns</span>
-            <span class="tag-pill">Navigateurs</span>
+            <span class="tag-pill">Browsers</span>
           </div>
         </div>
 
         <div class="card-bottom p-4 border-t bg-slate-900/40">
           <div class="d-flex justify-between align-center text-xs text-muted mb-3">
-            <span>Taille : <strong class="text-white">{{ getBinarySize('classic', '8.14 Mo') }}</strong></span>
-            <span>Arch : <strong class="text-white">x64 (PE)</strong></span>
+            <span>Size: <strong class="text-white">{{ getBinarySize('classic', '8.14 MB') }}</strong></span>
+            <span>Arch: <strong class="text-white">x64 (PE)</strong></span>
           </div>
           <button 
             @click="downloadBinary('/api/download/dfir-orc-full', 'DFIR-Orc.exe', 'classic')" 
@@ -88,7 +88,7 @@
             <svg v-else class="w-4 h-4 mr-2 animate-spin" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
             </svg>
-            {{ downloadingId === 'classic' ? 'Téléchargement...' : 'Télécharger (.exe)' }}
+            {{ downloadingId === 'classic' ? 'Downloading...' : 'Download (.exe)' }}
           </button>
         </div>
       </div>
@@ -108,22 +108,22 @@
           <h3 class="text-xl font-bold text-white mb-1">DFIR-ORC Offline</h3>
           <p class="text-xs font-mono text-emerald-300 mb-3">DFIR-Orc_offline.exe</p>
           <p class="text-sm text-slate-300 mb-4 leading-relaxed">
-            Profil adapté aux machines isolées ou hors réseau. Enregistre automatiquement l'archive résultante en local sur le support amovible ou le disque cible.
+            Profile tailored for isolated or air-gapped hosts. Automatically saves the resulting archive locally on removable media or the target disk.
           </p>
 
           <!-- Feature Tags -->
           <div class="tags-container mb-4">
-            <span class="tag-pill">Stockage Local</span>
-            <span class="tag-pill">Sans Réseau</span>
-            <span class="tag-pill">Clé USB / Amovible</span>
-            <span class="tag-pill">Isolé / OT</span>
+            <span class="tag-pill">Local Storage</span>
+            <span class="tag-pill">No Network</span>
+            <span class="tag-pill">USB / Removable</span>
+            <span class="tag-pill">Isolated / OT</span>
           </div>
         </div>
 
         <div class="card-bottom p-4 border-t bg-slate-900/40">
           <div class="d-flex justify-between align-center text-xs text-muted mb-3">
-            <span>Taille : <strong class="text-white">{{ getBinarySize('offline', '8.13 Mo') }}</strong></span>
-            <span>Arch : <strong class="text-white">x64 (PE)</strong></span>
+            <span>Size: <strong class="text-white">{{ getBinarySize('offline', '8.13 MB') }}</strong></span>
+            <span>Arch: <strong class="text-white">x64 (PE)</strong></span>
           </div>
           <button 
             @click="downloadBinary('/api/download/dfir-orc-offlinemode', 'DFIR-Orc_offline.exe', 'offline')" 
@@ -136,7 +136,7 @@
             <svg v-else class="w-4 h-4 mr-2 animate-spin" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
             </svg>
-            {{ downloadingId === 'offline' ? 'Téléchargement...' : 'Télécharger (.exe)' }}
+            {{ downloadingId === 'offline' ? 'Downloading...' : 'Download (.exe)' }}
           </button>
         </div>
       </div>
@@ -156,22 +156,22 @@
           <h3 class="text-xl font-bold text-white mb-1">DFIR-ORC WMemory</h3>
           <p class="text-xs font-mono text-purple-300 mb-3">DFIR-Orc_wmem.exe</p>
           <p class="text-sm text-slate-300 mb-4 leading-relaxed">
-            Configuration intégrant l'acquisition complète de la mémoire vive (RAM) à chaud en plus des artefacts système vitaux pour l'investigation approfondie.
+            Includes full live physical memory (RAM) acquisition alongside vital OS forensic artifacts for deep investigation.
           </p>
 
           <!-- Feature Tags -->
           <div class="tags-container mb-4">
-            <span class="tag-pill">Dump Mémoire RAM</span>
+            <span class="tag-pill">RAM Memory Dump</span>
             <span class="tag-pill">WinPmem</span>
             <span class="tag-pill">Live Triage</span>
-            <span class="tag-pill">Processus Volatils</span>
+            <span class="tag-pill">Volatile Processes</span>
           </div>
         </div>
 
         <div class="card-bottom p-4 border-t bg-slate-900/40">
           <div class="d-flex justify-between align-center text-xs text-muted mb-3">
-            <span>Taille : <strong class="text-white">{{ getBinarySize('wmem', '8.14 Mo') }}</strong></span>
-            <span>Arch : <strong class="text-white">x64 (PE)</strong></span>
+            <span>Size: <strong class="text-white">{{ getBinarySize('wmem', '8.14 MB') }}</strong></span>
+            <span>Arch: <strong class="text-white">x64 (PE)</strong></span>
           </div>
           <button 
             @click="downloadBinary('/api/download/dfir-orc-wmem', 'DFIR-Orc_wmem.exe', 'wmem')" 
@@ -184,7 +184,7 @@
             <svg v-else class="w-4 h-4 mr-2 animate-spin" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
             </svg>
-            {{ downloadingId === 'wmem' ? 'Téléchargement...' : 'Télécharger (.exe)' }}
+            {{ downloadingId === 'wmem' ? 'Downloading...' : 'Download (.exe)' }}
           </button>
         </div>
       </div>
@@ -204,7 +204,7 @@
           <h3 class="text-xl font-bold text-white mb-1">UAC Collector</h3>
           <p class="text-xs font-mono text-indigo-300 mb-3">uac.zip</p>
           <p class="text-sm text-slate-300 mb-4 leading-relaxed">
-            Unix-like Artifacts Collector (UAC) pour la collecte forensique sans agent sur Linux, macOS, ESXi et systèmes Unix.
+            Unix-like Artifacts Collector (UAC) for agentless live forensic collection on Linux, macOS, ESXi, and Unix systems.
           </p>
 
           <!-- Feature Tags -->
@@ -212,15 +212,15 @@
             <span class="tag-pill">Bodyfile</span>
             <span class="tag-pill">Live Response</span>
             <span class="tag-pill">/var/log</span>
-            <span class="tag-pill">Persistance</span>
+            <span class="tag-pill">Persistence</span>
             <span class="tag-pill">Shell History</span>
           </div>
         </div>
 
         <div class="card-bottom p-4 border-t bg-slate-900/40">
           <div class="d-flex justify-between align-center text-xs text-muted mb-3">
-            <span>Taille : <strong class="text-white">{{ getBinarySize('uac', '72.25 Mo') }}</strong></span>
-            <span>OS : <strong class="text-white">Linux / Unix</strong></span>
+            <span>Size: <strong class="text-white">{{ getBinarySize('uac', '72.25 MB') }}</strong></span>
+            <span>OS: <strong class="text-white">Linux / Unix</strong></span>
           </div>
           <button
             @click="downloadBinary('/api/download/uac', 'uac.zip', 'uac')"
@@ -233,7 +233,7 @@
             <svg v-else class="w-4 h-4 mr-2 animate-spin" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
             </svg>
-            {{ downloadingId === 'uac' ? 'Téléchargement...' : 'Télécharger (.zip)' }}
+            {{ downloadingId === 'uac' ? 'Downloading...' : 'Download (.zip)' }}
           </button>
         </div>
       </div>
@@ -246,7 +246,7 @@
           <svg class="w-5 h-5 text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 9l3 3-3 3m5 0h3M5 20h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
           </svg>
-          Guide de déploiement et commandes rapides
+          Deployment Guide &amp; Quick Commands
         </h2>
         <div class="tabs-nav d-flex gap-1">
           <button 
@@ -259,13 +259,13 @@
             @click="activeDocTab = 'bulk'" 
             :class="['tab-pill', activeDocTab === 'bulk' ? 'active' : '']"
           >
-            Ingestion Automatisée
+            Bulk Ingestion
           </button>
           <button 
             @click="activeDocTab = 'tips'" 
             :class="['tab-pill', activeDocTab === 'tips' ? 'active' : '']"
           >
-            Bonnes pratiques
+            Best Practices
           </button>
         </div>
       </div>
@@ -273,15 +273,15 @@
       <!-- Tab 1: Commands -->
       <div v-if="activeDocTab === 'cmd'" class="tab-content animate-fade-in">
         <p class="text-sm text-slate-300 mb-3">
-          Exécutez le binaire en invite de commande avec élévation de privilèges (Administrateur ou compte <code>NT AUTHORITY\SYSTEM</code>) :
+          Run the binary in an elevated command prompt (Administrator or <code>NT AUTHORITY\SYSTEM</code>):
         </p>
 
         <div class="code-box mb-3">
-          <div class="text-muted mb-1"># 1. Exécution standard (Classic)</div>
+          <div class="text-muted mb-1"># 1. Standard execution (Classic)</div>
           <span class="text-emerald-400">.\DFIR-Orc.exe</span> /config=config\WolfLauncher.xml /out=C:\Temp\output.7z<br /><br />
-          <div class="text-muted mb-1"># 2. Exécution hors-ligne autonome</div>
+          <div class="text-muted mb-1"># 2. Standalone offline execution</div>
           <span class="text-emerald-400">.\DFIR-Orc_offline.exe</span><br /><br />
-          <div class="text-muted mb-1"># 3. Exécution avec acquisition mémoire</div>
+          <div class="text-muted mb-1"># 3. Execution with memory acquisition</div>
           <span class="text-emerald-400">.\DFIR-Orc_wmem.exe</span>
         </div>
       </div>
@@ -289,13 +289,13 @@
       <!-- Tab 2: Bulk -->
       <div v-if="activeDocTab === 'bulk'" class="tab-content animate-fade-in">
         <p class="text-sm text-slate-300 mb-3">
-          Une fois les archives générées sur votre parc de machines, vous disposez de deux méthodes pour les analyser dans WFAPP :
+          Once archives are collected from your endpoints, you can ingest them into WFAPP using two methods:
         </p>
         <ul class="text-sm text-slate-300 space-y-2 list-disc pl-5">
-          <li><strong>Upload Web :</strong> Déposez l'archive directement depuis l'onglet <em>Dashboard</em> (DFIR-Ogre).</li>
+          <li><strong>Web Upload:</strong> Upload the archive directly from the <em>Dashboard</em> tab.</li>
           <li>
-            <strong>Dépôt en masse (Bulk Ingestion) :</strong> Copiez simplement les fichiers dans le dossier partagé <code>depot/</code> sur le serveur.
-            Le service <code>wapp_watcher</code> détecte automatiquement les nouvelles archives, vérifie leur stabilité et déclenche le parsing en arrière-plan sans surcharger l'interface web.
+            <strong>Bulk Ingestion:</strong> Copy archives directly into the shared <code>bulk_ingest/</code> folder on the server.
+            The <code>wapp_watcher</code> service automatically detects new archives, verifies file stability, and triggers parsing in the background.
           </li>
         </ul>
       </div>
@@ -304,21 +304,21 @@
       <div v-if="activeDocTab === 'tips'" class="tab-content animate-fade-in">
         <div class="grid-tips">
           <div class="tip-card p-3 rounded-lg border">
-            <h4 class="text-sm font-bold text-white mb-1">Privilèges Administrateur</h4>
+            <h4 class="text-sm font-bold text-white mb-1">Administrator Privileges</h4>
             <p class="text-xs text-muted">
-              L'accès à la table MFT brute et aux ruches SAM verrouillées par le noyau requiert les privilèges <code>SeBackupPrivilege</code> (exécuter en tant qu'Administrateur ou SYSTEM).
+              Raw $MFT access and kernel-locked SAM hives require <code>SeBackupPrivilege</code> (run as Administrator or SYSTEM).
             </p>
           </div>
           <div class="tip-card p-3 rounded-lg border">
-            <h4 class="text-sm font-bold text-white mb-1">Exclusion EDR / Antivirus</h4>
+            <h4 class="text-sm font-bold text-white mb-1">EDR / Antivirus Exclusions</h4>
             <p class="text-xs text-muted">
-              Certains EDR bloquent l'accès bas niveau à <code>\\.\PhysicalDrive0</code> ou le driver WinPmem. Prévoyez une exception temporaire sur le hash du binaire si nécessaire.
+              Some EDR agents block low-level access to <code>\\.\PhysicalDrive0</code> or the WinPmem driver. Add a temporary hash exclusion if needed.
             </p>
           </div>
           <div class="tip-card p-3 rounded-lg border">
-            <h4 class="text-sm font-bold text-white mb-1">Espace Disque</h4>
+            <h4 class="text-sm font-bold text-white mb-1">Disk Space</h4>
             <p class="text-xs text-muted">
-              Pour le profil <em>WMemory</em>, prévoyez un espace libre sur le disque cible au moins égal à la taille de la RAM physique installée sur l'ordinateur cible.
+              For the <em>WMemory</em> profile, ensure available free disk space on the target is at least equal to installed physical RAM.
             </p>
           </div>
         </div>
@@ -367,7 +367,7 @@ const fetchBinariesInfo = async () => {
 const getBinarySize = (id, fallback) => {
   const item = binariesInfo.value.find(b => b.id === id)
   if (item && item.exists && item.size_mb) {
-    return `${item.size_mb} Mo`
+    return `${item.size_mb} MB`
   }
   return fallback
 }
@@ -375,12 +375,12 @@ const getBinarySize = (id, fallback) => {
 // Download handler with progress trigger
 const downloadBinary = async (url, filename, id) => {
   downloadingId.value = id
-  showToast(`Préparation du téléchargement de ${filename}...`, 'info')
+  showToast(`Preparing download for ${filename}...`, 'info')
 
   try {
     const response = await fetch(url)
     if (!response.ok) {
-      throw new Error(`Erreur serveur (${response.status})`)
+      throw new Error(`Server error (${response.status})`)
     }
 
     const blob = await response.blob()
@@ -394,9 +394,9 @@ const downloadBinary = async (url, filename, id) => {
 
     window.URL.revokeObjectURL(downloadUrl)
     a.remove()
-    showToast(`Téléchargement de ${filename} réussi !`, 'success')
+    showToast(`${filename} downloaded successfully!`, 'success')
   } catch (error) {
-    showToast(`Échec du téléchargement : ${error.message}`, 'error')
+    showToast(`Download failed: ${error.message}`, 'error')
   } finally {
     downloadingId.value = null
   }

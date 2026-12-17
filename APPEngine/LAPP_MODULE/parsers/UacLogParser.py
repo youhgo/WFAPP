@@ -44,6 +44,10 @@ class UacLogParser(BaseParser):
     _CLOUD_INIT_RE = re.compile(
         r"^(\d{4}-\d{2}-\d{2})\s+(\d{2}:\d{2}:\d{2}),\d+\s+-\s+([^\[]+)\[(\w+)\]:\s*(.*)$"
     )
+    _AUDIT_RE = re.compile(
+        r"^type=(\S+)\s+msg=audit\((\d+)(?:\.\d+)?:(\d+)\):\s*(.*)$"
+    )
+    _AUDIT_KV_RE = re.compile(r'\b([a-zA-Z0-9_]+)=("[^"]*"|\S+)')
 
     _UTMP_STRUCT = struct.Struct("<h2xi32s4s32s256shhiii4i20s")
     _UTMP_TYPES = {
@@ -109,6 +113,8 @@ class UacLogParser(BaseParser):
             yield from self._parse_cups_access(input_path)
         elif name.startswith("cloud-init.log"):
             yield from self._parse_cloud_init(input_path)
+        elif "/audit/audit.log" in posix or name.startswith("audit.log"):
+            yield from self._parse_audit_log(input_path)
         elif name in ("wtmp", "btmp", "utmp") or name.startswith(("wtmp.", "btmp.")):
             yield from self._parse_utmp_binary(input_path)
 
@@ -343,5 +349,49 @@ class UacLogParser(BaseParser):
                     "IP": ip_str,
                     "ExitStatus": str(exit_status),
                     "Session": str(ut_session),
+                    "Source": input_path.name,
+                }
+
+    @staticmethod
+    def _decode_audit_field(val: str) -> str:
+        val = val.strip('"')
+        # auditd often hex-encodes fields like proctitle / cmd with spaces
+        if len(val) >= 4 and len(val) % 2 == 0 and all(c in "0123456789ABCDEFabcdef" for c in val):
+            try:
+                raw = bytes.fromhex(val)
+                decoded = raw.replace(b"\x00", b" ").decode("utf-8", errors="ignore").strip()
+                if decoded and all(32 <= ord(ch) < 127 or ch.isspace() for ch in decoded):
+                    return decoded
+            except ValueError:
+                pass
+        return val
+
+    def _parse_audit_log(self, input_path: Path) -> Generator[Tuple[str, Dict[str, Any]], None, None]:
+        with self._open_text(input_path) as f:
+            for line in f:
+                line = line.strip()
+                m = self._AUDIT_RE.match(line)
+                if not m:
+                    continue
+                rec_type, epoch_str, serial, rest = m.groups()
+                dt = datetime.fromtimestamp(int(epoch_str), tz=timezone.utc)
+                kv: Dict[str, str] = {}
+                for k, v in self._AUDIT_KV_RE.findall(rest):
+                    if k not in kv:
+                        kv[k] = self._decode_audit_field(v)
+                yield "uac_audit_logs", {
+                    "DATE": dt.strftime("%Y-%m-%d"),
+                    "TIME": dt.strftime("%H:%M:%S"),
+                    "AuditID": serial,
+                    "Type": rec_type,
+                    "AUID": kv.get("AUID") or kv.get("auid", ""),
+                    "UID": kv.get("UID") or kv.get("uid", ""),
+                    "EUID": kv.get("EUID") or kv.get("euid", ""),
+                    "PID": kv.get("pid", ""),
+                    "Comm": kv.get("comm", ""),
+                    "Exe": kv.get("exe", ""),
+                    "Key": kv.get("key", ""),
+                    "Result": kv.get("res") or kv.get("success", ""),
+                    "Details": rest[:400],
                     "Source": input_path.name,
                 }

@@ -6,7 +6,7 @@ from .WappContext import WappContext
 
 class BasePostProcessor(ABC):
     """
-    Base class for all post-processors and exports (Plaso, ELK, Wazuh, etc.).
+    Base class for all post-processors and exports (Timelines, ELK, Wazuh, etc.).
     """
     
     # Execution order: the lower the number, the earlier the post-processor executes.

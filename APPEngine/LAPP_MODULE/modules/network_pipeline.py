@@ -18,6 +18,10 @@ class UacNetworkPipeline(BaseArtefactPipeline):
         "lsof_net": [r"live_response/network/lsof_-nPli\.txt$"],
         "ip_addr": [r"live_response/network/ip_addr_show\.txt$"],
         "ip_route": [r"live_response/network/ip_route_show\.txt$"],
+        "ip_neighbor": [r"live_response/network/ip_neighbor_show\.txt$"],
+        "firewall": [
+            r"live_response/network/(ip6?tables.*|nft_list_ruleset|ufw_status_verbose)\.txt$"
+        ],
         "hosts": [r"\[root\]/etc/hosts$"],
     }
 

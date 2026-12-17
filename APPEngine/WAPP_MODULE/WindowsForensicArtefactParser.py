@@ -1,18 +1,9 @@
 #!/usr/bin/python3
 import argparse
-import csv
 from datetime import datetime, timedelta
-import os
-import re
-import subprocess
-import sys
 import time
-import traceback
-from pathlib import Path
-import json
 
 # Imports des classes métiers
-
 from .classes.WappContext import WappContext
 
 # Import du dispatcher dynamique
@@ -20,31 +11,12 @@ from .classes.dispatcher import ArtefactDispatcher
 from .classes.PreProcessorDispatcher import PreProcessorDispatcher
 from .classes.PostProcessorDispatcher import PostProcessorDispatcher
 
-# Imports des parsers et outils externes
-from .utils.plaso2ELK import plaso_2_siem, plaso_to_wazuh
-
-
-try:
-    import pyscca  # Import pyscca, necessary from libscca
-except ImportError:
-    print("Please install libscca with Python bindings")
-
 
 class WindowsForensicArtefactParser:
     """Orchestrateur Principal de WAPP."""
 
     def __init__(self, path_to_archive, output_directory, case_name, is_orc=True, machine_name="", separator='|',
                  main_id="", artefact_config=None, main_config=None) -> None:
-        self.ascii_art_dopp = r"""
-        ███████╗    ██████═╗ ██████╗ ██████╗ 
-        ██╔════██╗██╔═════██╗██╔══██╗██╔══██
-        ██║    ██║██║     ██║██║███ ║██║███
-        ██║    ██║██║     ██║██║    ║██║
-        ███████╔╝╚║═╝██████╔████╗══╗████║
-        ╚══════╝  ╚═════╝  ╚════╝  ╚════╝ 
-
-        DFIR ORC Parser Project
-        """
         self.ascii_art_wapp = r"""
         ██╗    ██╗  █████╗  ██████╗ ██████╗ 
         ██║    ██║ ██╔══██╗ ██╔══██╗██╔══██╗
@@ -65,13 +37,6 @@ class WindowsForensicArtefactParser:
         self.ctx.is_orc = is_orc
         self.logger = self.ctx.logger
 
-        # Fichiers Plaso (post-processing)
-        self.plaso_storage_file = self.ctx.timeline_dir / "timeline.plaso"
-        self.l2t_log_file = self.ctx.timeline_dir / "l2t.log.gz"
-        self.psort_log_file = self.ctx.timeline_dir / "psort.log.gz"
-        self.timeline_json_path = self.ctx.timeline_dir / "timeline.json"
-        self.timeline_csv_path = self.ctx.timeline_dir / "timeline.csv"
-
 
 
     def do(self):
@@ -85,7 +50,7 @@ class WindowsForensicArtefactParser:
         dispatcher = ArtefactDispatcher(self.ctx)
         dispatcher.run_discovery(self.ctx.extracted_main_dir)
 
-        # 3. Exécution des plugins de Post-Traitement (Nettoyage, Timeline, Plaso, ELK, Wazuh, etc.)
+        # 3. Exécution des plugins de Post-Traitement (Nettoyage, Timeline, ELK, Wazuh, etc.)
         post_dispatcher = PostProcessorDispatcher(self.ctx)
         post_dispatcher.run()
 

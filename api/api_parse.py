@@ -149,20 +149,28 @@ def _process_upload(is_ogre_mode):
 
         # SERVER-SIDE VALIDATION & SANITIZATION
         if is_ogre_mode:
-            content["archiveType"] = "ORC"
+            if content.get("archiveType") not in ("ORC", "KAPE"):
+                content["archiveType"] = "ORC"
             if "parser_config" in content:
                 allowed_ogre = [
                     "wazuh", "elk", "extract", "rename_from_orc", "restore",
-                    "process", "network", "system_info", "scripts", "mactime",
+                    "process", "network", "system_info", "scripts", "forensic_extras",
                     "clean_duplicates", "create_timeline", "ogre_timeline"
                 ]
                 for k in list(content["parser_config"].keys()):
                     if not k.startswith("ogre_") and k not in allowed_ogre:
                         content["parser_config"][k] = False
+                # Ensure mandatory modules are always enabled
+                content["parser_config"]["extract"] = 1
+                content["parser_config"]["ogre_preprocessor"] = 1
+                content["parser_config"]["ogre_generic"] = 1
+                if content.get("archiveType") == "KAPE":
+                    content["parser_config"]["ogre_timeline"] = False
+                    content["parser_config"]["rename_from_orc"] = False
         else:
-            # Legacy Mode doesn't strictly force "Windows" if user sends "Linux", but it forces NO ORC
-            if content.get("archiveType") == "ORC":
-                content["archiveType"] = "Windows"
+            # UAC / Linux Mode: ensure no Windows Ogre flags are enabled
+            if not content.get("archiveType"):
+                content["archiveType"] = "UAC"
             if "parser_config" in content:
                 for k in list(content["parser_config"].keys()):
                     if k.startswith("ogre_"):
@@ -192,11 +200,6 @@ def _process_upload(is_ogre_mode):
 @login_required
 def parse_ogre():
     return _process_upload(is_ogre_mode=True)
-
-@parse_api.route('/parse_legacy', methods=['POST'])
-@login_required
-def parse_legacy():
-    return _process_upload(is_ogre_mode=False)
 
 @parse_api.route('/parse_uac', methods=['POST'])
 @login_required

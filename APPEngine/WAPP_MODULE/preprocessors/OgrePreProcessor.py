@@ -1,4 +1,3 @@
-import os
 import subprocess
 from pathlib import Path
 from ..classes.BasePreProcessor import BasePreProcessor
@@ -7,30 +6,31 @@ from ..classes.Registry import register_preprocessor
 @register_preprocessor('ogre_preprocessor')
 class OgrePreProcessor(BasePreProcessor):
     """
-    Runs DFIR-Ogre before extraction.
+    Runs DFIR-Ogre (folder mode) after full archive extraction and preprocessing.
     """
     recommended = True
     importance = "Mandatory"
     speed = "Fast"
-    priority = -1  # Runs before ExtractPreProcessor (which is 0)
-    requires = []
+    priority = 15  # Runs after ExtractPreProcessor (0) & Restore (10), BEFORE Rename (20); CleanRegex runs last in postprocessing
+    requires = ['extract']
     default_enabled = True
-    hidden = False
+    hidden = True
 
     def run(self) -> None:
-        if not getattr(self.context, 'is_orc', True):
-            self.logger.info("[OGRE] Skipping DFIR-Ogre (is_orc is False)", header="INFO")
-            return
-
-        self.logger.info("[OGRE] Launching DFIR-Ogre", header="START")
+        self.logger.info("[OGRE] Launching DFIR-Ogre (folder mode)", header="START")
         try:
-            archive_path = str(self.context.path_to_archive)
+            folder_path = str(self.context.extracted_dir)
             case_name = str(self.context.case_name)
+            computer_name = str(self.context.machine_name or "unknown")
             parsed_dir = str(self.context.parsed_dir)
             
-            # Use the custom configuration file from the config directory
+            # Use ogre_kape.yaml for KAPE / non-ORC archives, ogre.yaml for ORC
             wapp_module_dir = Path(__file__).parent.parent
-            config_path = wapp_module_dir / "config" / "ogre.yaml"
+            is_kape = getattr(self.context, "archive_type", "ORC") == "KAPE" or not getattr(self.context, "is_orc", True)
+            config_filename = "ogre_kape.yaml" if is_kape else "ogre.yaml"
+            config_path = wapp_module_dir / "config" / config_filename
+            if is_kape:
+                self.logger.info("[OGRE] KAPE / non-ORC mode detected: using ogre_kape.yaml", header="INFO")
             
             custom_yaml_content = getattr(self.context, 'artefact_config', {}).get('custom_ogre_yaml_content')
             if custom_yaml_content:
@@ -79,10 +79,11 @@ class OgrePreProcessor(BasePreProcessor):
             
             cmd = [
                 "dfir-ogre",
-                "orc",
-                "--archive", archive_path,
-                "--case", case_name,
-                "--configuration", str(config_path)
+                "folder",
+                "--folder", folder_path,
+                "--configuration", str(config_path),
+                "--computer_name", computer_name,
+                "--case", case_name
             ]
             
             self.logger.info(f"[OGRE] Executing: {' '.join(cmd)}", header="INFO")

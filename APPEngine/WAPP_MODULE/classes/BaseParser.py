@@ -1,8 +1,116 @@
 import csv
+import heapq
 import json
+import os
+import subprocess
+import tempfile
 from abc import ABC, abstractmethod
 from pathlib import Path
-from typing import Generator, Any, Dict, Tuple
+from typing import Generator, Any, Dict, Tuple, List
+
+
+def _external_sort_csv_file(output_path: Path, separator: str, header_line: str, sort_indices: List[int]) -> None:
+    """External chronological sort for large CSV files (>50MB) to prevent OOM."""
+    body_tmp = output_path.with_suffix(".body.tmp")
+    sorted_tmp = output_path.with_suffix(".sorted.tmp")
+    try:
+        with open(output_path, "r", encoding="utf-8", errors="ignore") as src, \
+                open(body_tmp, "w", encoding="utf-8") as dst:
+            src.readline()
+            for line in src:
+                dst.write(line)
+
+        try:
+            env = os.environ.copy()
+            env["LC_ALL"] = "C"
+            cmd = ["sort", "-t", separator]
+            for idx in sort_indices:
+                col = idx + 1
+                cmd.extend(["-k", f"{col},{col}"])
+            cmd.extend(["-o", str(sorted_tmp), str(body_tmp)])
+            subprocess.run(cmd, env=env, check=True)
+        except Exception:
+            def key_fn(line: str):
+                parts = line.split(separator)
+                return tuple(parts[i] if i < len(parts) else "" for i in sort_indices)
+
+            chunk_files: List[Path] = []
+            try:
+                with open(body_tmp, "r", encoding="utf-8", errors="ignore") as f:
+                    while True:
+                        lines = [ln for _, ln in zip(range(200_000), f)]
+                        if not lines:
+                            break
+                        lines.sort(key=key_fn)
+                        fd, tmp_name = tempfile.mkstemp(prefix="wapp_sort_", suffix=".chunk", dir=str(output_path.parent))
+                        os.close(fd)
+                        p = Path(tmp_name)
+                        p.write_text("".join(lines), encoding="utf-8")
+                        chunk_files.append(p)
+
+                handles = [open(p, "r", encoding="utf-8", errors="ignore") for p in chunk_files]
+                try:
+                    with open(sorted_tmp, "w", encoding="utf-8") as out_f:
+                        for line in heapq.merge(*handles, key=key_fn):
+                            out_f.write(line)
+                finally:
+                    for h in handles:
+                        h.close()
+            finally:
+                for p in chunk_files:
+                    if p.exists():
+                        p.unlink()
+
+        with open(output_path, "w", encoding="utf-8") as out_f, \
+                open(sorted_tmp, "r", encoding="utf-8", errors="ignore") as in_f:
+            out_f.write(header_line if header_line.endswith("\n") else header_line + "\n")
+            for line in in_f:
+                out_f.write(line)
+    finally:
+        for p in (body_tmp, sorted_tmp):
+            if p.exists():
+                p.unlink()
+
+
+def _sort_csv_file(output_path: Path, separator: str) -> None:
+    """Sort generated CSV chronologically by DATE/TIME/TIMESTAMP, using external sort for >50MB files."""
+    if not output_path.exists():
+        return
+    try:
+        with open(output_path, "r", encoding="utf-8", errors="ignore") as f:
+            header_line = f.readline()
+            if not header_line:
+                return
+            fieldnames = next(csv.reader([header_line], delimiter=separator))
+
+        upper_fields = {f.upper(): idx for idx, f in enumerate(fieldnames) if f}
+        sort_indices: List[int] = []
+        if "DATE" in upper_fields:
+            sort_indices.append(upper_fields["DATE"])
+        if "TIME" in upper_fields:
+            sort_indices.append(upper_fields["TIME"])
+        if not sort_indices and "TIMESTAMP" in upper_fields:
+            sort_indices.append(upper_fields["TIMESTAMP"])
+
+        if not sort_indices:
+            return
+
+        if output_path.stat().st_size > 50 * 1024 * 1024:
+            _external_sort_csv_file(output_path, separator, header_line, sort_indices)
+            return
+
+        with open(output_path, "r", encoding="utf-8", errors="ignore") as f:
+            reader = csv.DictReader(f, delimiter=separator)
+            rows = list(reader)
+
+        sort_cols = [fieldnames[i] for i in sort_indices]
+        rows.sort(key=lambda row: tuple(row.get(c, "") for c in sort_cols))
+        with open(output_path, "w", newline="", encoding="utf-8") as f:
+            writer = csv.DictWriter(f, fieldnames=fieldnames, delimiter=separator)
+            writer.writeheader()
+            writer.writerows(rows)
+    except Exception:
+        pass
 
 
 class BaseParser(ABC):
@@ -59,41 +167,7 @@ class CsvOutputSink:
             
     def _sort_csv(self):
         """Trie le fichier CSV généré en se basant sur les colonnes de date/heure."""
-        if not self.output_path.exists():
-            return
-            
-        try:
-            with open(self.output_path, 'r', encoding='utf-8') as f:
-                reader = csv.DictReader(f, delimiter=self.separator)
-                fieldnames = reader.fieldnames
-                if not fieldnames:
-                    return
-                rows = list(reader)
-                
-            # Identifier les colonnes de date pour le tri (DATE, TIME, timestamp, etc.)
-            # On cherche d'abord DATE puis TIME, ou les colonnes classiques
-            sort_cols = []
-            upper_fields = {f.upper(): f for f in fieldnames if f}
-            
-            if "DATE" in upper_fields:
-                sort_cols.append(upper_fields["DATE"])
-            if "TIME" in upper_fields:
-                sort_cols.append(upper_fields["TIME"])
-            if not sort_cols and "TIMESTAMP" in upper_fields:
-                sort_cols.append(upper_fields["TIMESTAMP"])
-                
-            if sort_cols:
-                def get_sort_key(row):
-                    return tuple(row.get(c, "") for c in sort_cols)
-                rows.sort(key=get_sort_key)
-                
-                with open(self.output_path, 'w', newline='', encoding='utf-8') as f:
-                    writer = csv.DictWriter(f, fieldnames=fieldnames, delimiter=self.separator)
-                    writer.writeheader()
-                    writer.writerows(rows)
-        except Exception as e:
-            # En cas d'erreur de tri, on laisse le fichier tel quel
-            pass
+        _sort_csv_file(self.output_path, self.separator)
 
 class JsonlOutputSink:
     """
@@ -176,35 +250,4 @@ class DualOutputSink:
             self.jsonl_file = None
 
     def _sort_csv(self):
-        if not self.csv_path.exists():
-            return
-            
-        try:
-            with open(self.csv_path, 'r', encoding='utf-8') as f:
-                reader = csv.DictReader(f, delimiter=self.separator)
-                fieldnames = reader.fieldnames
-                if not fieldnames:
-                    return
-                rows = list(reader)
-                
-            sort_cols = []
-            upper_fields = {f.upper(): f for f in fieldnames if f}
-            
-            if "DATE" in upper_fields:
-                sort_cols.append(upper_fields["DATE"])
-            if "TIME" in upper_fields:
-                sort_cols.append(upper_fields["TIME"])
-            if not sort_cols and "TIMESTAMP" in upper_fields:
-                sort_cols.append(upper_fields["TIMESTAMP"])
-                
-            if sort_cols:
-                def get_sort_key(row):
-                    return tuple(row.get(c, "") for c in sort_cols)
-                rows.sort(key=get_sort_key)
-                
-                with open(self.csv_path, 'w', newline='', encoding='utf-8') as f:
-                    writer = csv.DictWriter(f, fieldnames=fieldnames, delimiter=self.separator)
-                    writer.writeheader()
-                    writer.writerows(rows)
-        except Exception as e:
-            pass
+        _sort_csv_file(self.csv_path, self.separator)

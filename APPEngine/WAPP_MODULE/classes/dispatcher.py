@@ -1,7 +1,6 @@
 import importlib
-import inspect
 from pathlib import Path
-from typing import List, Dict
+from typing import List
 
 from .WappContext import WappContext
 from .BaseArtefactPipelines import BaseArtefactPipeline
@@ -30,7 +29,7 @@ class ArtefactDispatcher:
         for file_path in modules_dir.rglob("*.py"):
             module_name = file_path.stem
 
-            if module_name in ["__init__", "dispatcher", "legacy_pipeline"]:
+            if module_name in ["__init__", "dispatcher"]:
                 continue
 
             try:
@@ -85,7 +84,10 @@ class ArtefactDispatcher:
         pipeline_tasks = {pipeline: [] for pipeline in self.pipelines}
         
         for directory in directories_to_scan:
+            is_ogre_dir = directory.name in ("ogre", "ogre_results")
             for file_path in directory.rglob("*"):
+                if is_ogre_dir and "raw_data" in file_path.relative_to(directory).parts:
+                    continue
                 if file_path.is_file():
                     is_processed = False
                     for pipeline in self.pipelines:

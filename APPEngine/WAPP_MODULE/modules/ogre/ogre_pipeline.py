@@ -15,6 +15,7 @@ class OgrePipeline(BaseArtefactPipeline):
     recommended = True
     importance = "Mandatory"
     speed = "Fast"
+    hidden = True
     DEFAULT_PATTERNS = {"ogre": [".*.jsonl"]}
 
     def __init__(self, context: WappContext):
