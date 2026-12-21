@@ -14,11 +14,6 @@ WAZUH_HOST="https://wazuh.indexer"
 WAZUH_PORT=9200
 WAZUH_USER="admin"
 WAZUH_PASSWD="SecretPassword"
-WAZUH_TIMEOUT=120
-WAZUH_MODE="streaming"
-WAZUH_NBTHREAD=4
-WAZUH_CHUNKSIZE=10000
-WAZUH_VERIFYSSL=0
 ```
 
 ### Elasticsearch / ELK
@@ -27,8 +22,6 @@ ELK_HOST="localhost"
 ELK_PORT=9200
 ELK_USER="elastic"
 ELK_PASSWD="changeme"
-ES_VERIFYSSL=0
-ES_CHUNKSIZE=500
 ```
 
 ---

@@ -19,16 +19,7 @@ class WazuhPostProcessor(BaseElasticPostProcessor):
 
     def run(self) -> None:
         try:
-            es_host = f"{os.getenv('WAZUH_HOST')}:{os.getenv('WAZUH_PORT')}"
-            verify_ssl = os.getenv('WAZUH_VERIFYSSL', '0').lower() in ['1', 'true', 'yes']
-            chunk_size = int(os.getenv('WAZUH_CHUNKSIZE', '500'))
-            es_user = os.getenv('WAZUH_USER', '')
-            es_pass = os.getenv('WAZUH_PASSWD', '')
-            es_timeout = int(os.getenv('WAZUH_TIMEOUT', '60'))
-            thread_count = int(os.getenv('WAZUH_NBTHREAD', '4'))
-            mode = os.getenv('WAZUH_MODE', 'wapp')
-
-            self.logger.info("[WAPP][WAZUH] Sending WAPP data to Wazuh natively", header="START", indentation=1)
+            self.logger.info("[WAPP][WAZUH] Preparing WAPP data for Wazuh Vector ingestion", header="START", indentation=1)
 
             case_name_sanitized = self._sanitize_for_index(self.context.case_name)
             machine_name_sanitized = self._sanitize_for_index(self.context.machine_name)

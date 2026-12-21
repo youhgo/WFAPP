@@ -19,13 +19,7 @@ class ElkPostProcessor(BaseElasticPostProcessor):
 
     def run(self) -> None:
         try:
-            es_host = f"{os.getenv('ELK_HOST', 'localhost')}:{os.getenv('ELK_PORT', '9200')}"
-            verify_ssl = str(os.getenv('ES_VERIFYSSL', '0')).lower() in ['1', 'true', 'yes']
-            chunk_size = int(os.getenv('ES_CHUNKSIZE', '500'))
-            es_user = os.getenv('ELK_USER', '')
-            es_pass = os.getenv('ELK_PASSWD', '')
-
-            self.logger.info("[WAPP][ELK] Sending WAPP data to Elasticsearch natively", header="START", indentation=1)
+            self.logger.info("[WAPP][ELK] Preparing WAPP data for Elasticsearch Vector ingestion", header="START", indentation=1)
 
             case_name_sanitized = self._sanitize_for_index(self.context.case_name)
             machine_name_sanitized = self._sanitize_for_index(self.context.machine_name)
