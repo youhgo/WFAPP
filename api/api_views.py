@@ -582,6 +582,15 @@ def get_pipelines():
         "os": "linux",
     })
     pipelines.append({
+        "name": "uac_ai_export",
+        "description": "Generates parsed/parsed_for_ia/ (normalized JSONL, host_summary.json, high_signal_timeline.jsonl) optimized for AI agents.",
+        "recommended": True,
+        "importance": "Recommended",
+        "speed": "Fast",
+        "type": "postprocessor",
+        "os": "linux",
+    })
+    pipelines.append({
         "name": "siem_timeline",
         "description": "Exports the unified UAC timeline as *.timeline.csv so Vector streams it to the SIEM (Wazuh/ELK).",
         "recommended": False,
@@ -676,6 +685,13 @@ def set_ogre_yaml_plugins():
     return jsonify({"status": "OK"})
 
 
+def _is_llm_configured() -> bool:
+    return bool(
+        os.environ.get("LLM_BASE_URL", "").strip()
+        and os.environ.get("LLM_MODEL", "").strip()
+    )
+
+
 @wapp_api.route('/api/ai/cases', methods=['GET'])
 @login_required
 def list_ai_cases():
@@ -693,25 +709,26 @@ def list_ai_cases():
                 if not os.path.isdir(m_path):
                     continue
                 parsed_human = os.path.join(m_path, "parsed", "parsed_for_human")
-                if not os.path.isdir(parsed_human):
+                parsed_ia = os.path.join(m_path, "parsed", "parsed_for_ia")
+                if not (os.path.isdir(parsed_human) or os.path.isdir(parsed_ia)):
                     continue
                 report_md = os.path.join(m_path, "parsed", "ai_report", "dfir_ai_report.md")
                 machines.append({
                     "machineFolder": m_folder,
                     "hasReport": os.path.exists(report_md),
+                    "hasAiPack": os.path.isdir(parsed_ia),
                 })
             if machines:
                 cases.append({"caseName": case_name, "machines": machines})
-    llm_configured = bool(
-        os.environ.get("LLM_BASE_URL", "").strip()
-        and os.environ.get("LLM_MODEL", "").strip()
-    )
-    return jsonify({"status": "OK", "llm_configured": llm_configured, "cases": cases})
+    return jsonify({"status": "OK", "llm_configured": _is_llm_configured(), "cases": cases})
 
 
 @wapp_api.route('/api/ai/analyze', methods=['POST'])
 @login_required
 def trigger_ai_analysis():
+    if not _is_llm_configured():
+        return jsonify({"error": "LLM is not configured. Set LLM_BASE_URL and LLM_MODEL in .env and restart wapp_api and wapp_ai."}), 400
+
     data = request.get_json() or {}
     case_name = (data.get("caseName") or "").strip()
     machine_folder = (data.get("machineFolder") or "").strip()
@@ -762,6 +779,9 @@ def get_ai_report():
 @wapp_api.route('/api/ai/chat', methods=['POST'])
 @login_required
 def post_ai_chat():
+    if not _is_llm_configured():
+        return jsonify({"error": "LLM is not configured. Set LLM_BASE_URL and LLM_MODEL in .env and restart wapp_api and wapp_ai."}), 400
+
     data = request.get_json() or {}
     case_name = (data.get("caseName") or "").strip()
     machine_folder = (data.get("machineFolder") or "").strip()

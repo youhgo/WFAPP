@@ -24,17 +24,17 @@ SPECIALIST_SPECS = [
         "role": "Triage & Context Agent",
         "system": f"You are a DFIR Triage Specialist analyzing host context (OS, users, groups, packages). {_EVIDENCE_RULE}",
         "task": (
-            "1. Call list_artifacts() and get_system_summary().\n"
-            "2. Identify OS/distribution, hostname, non-system user accounts (UID >= 1000 or UID 0), and notable packages/containers.\n"
-            "3. Summarize the host baseline and any immediate anomalies."
+            "1. Call get_system_summary() (returns pre-extracted host profile, users, network & security highlights) and list_artifacts().\n"
+            "2. Identify OS/distribution, hostname, non-system user accounts (UID >= 1000 / local admins), and notable packages/containers/services.\n"
+            "3. Highlight immediate red flags already present in security_highlights (Defender detections, hidden PIDs, new services, suspicious commands)."
         ),
     },
     {
         "role": "Persistence & Privileges Agent",
         "system": f"You are a DFIR Persistence Specialist hunting for autoruns, services, cron, SSH keys, sudoers, PAM, ld.so.preload, and SUID/capabilities. {_EVIDENCE_RULE}",
         "task": (
-            "1. Call list_artifacts() to see available persistence CSVs (e.g. uac_persistence.csv, uac_cron_jobs.csv, uac_ssh_authorized_keys.csv, uac_suid_capabilities.csv, or Windows registry/autoruns).\n"
-            "2. Query suspicious entries (e.g. ld.so.preload, NOPASSWD sudoers, pam_exec, /tmp or /dev/shm paths, unexpected systemd units/cron/autostart, Docker privileged/always-restart).\n"
+            "1. Call get_system_summary() and list_artifacts() to see persistence artifacts (Windows: 7045, autoruns, ogre_reg_autoruns, scheduled_tasks_xml, ogre_scheduled_tasks, ogre_services_control_set, wmi_eventconsumer_parsed, user_modification; Linux: uac_persistence, uac_systemd_units, uac_systemd_timers, uac_cron_jobs, uac_ssh_authorized_keys, uac_suid_capabilities, uac_kernel_modules, uac_ebpf_programs).\n"
+            "2. Query suspicious entries using query_csv() with DATE DESC or WHERE filters (Services outside System32, non-Microsoft Scheduled Tasks, WMI consumers, new local admins, ld.so.preload, NOPASSWD sudoers, pam_exec, hidden PIDs, Docker privileged/always-restart).\n"
             "3. Report any suspicious persistence or privilege escalation vectors."
         ),
     },
@@ -42,8 +42,8 @@ SPECIALIST_SPECS = [
         "role": "Execution & User Activity Agent",
         "system": f"You are a DFIR Execution Specialist analyzing running processes, shell histories, and binary hashes. {_EVIDENCE_RULE}",
         "task": (
-            "1. Check available process/execution/history CSVs via list_artifacts() (e.g. uac_processes.csv, uac_shell_history.csv, uac_executable_hashes.csv, or Windows prefetch/amcache/process).\n"
-            "2. Look for suspicious commands (curl/wget/nc/base64/python -c/chmod +x/reverse shells), binaries running from /tmp, /dev/shm, or unusual paths.\n"
+            "1. Check list_artifacts() for execution/history artifacts (Windows: 4688, powershell_console_history, script_powershell, ogre_prefetch, ogre_amcache_file, ogre_amcache_program, ogre_processes_orc, ogre_lnk, ogre_bam_dam, ogre_activity_cache, ogre_browser_download_history; Linux: uac_processes, uac_shell_history, uac_user_artifacts, uac_executable_hashes).\n"
+            "2. Use aggregate_artifact() and query_csv() to find suspicious commands/binaries (curl/wget/nc/base64/powershell -enc/certutil/python -c/chmod +x, executions from Temp/ProgramData/Users/Public/tmp/dev/shm).\n"
             "3. Summarize notable executions with timestamps and users."
         ),
     },
@@ -51,8 +51,8 @@ SPECIALIST_SPECS = [
         "role": "Auth & Network Agent",
         "system": f"You are a DFIR Authentication & Network Specialist analyzing login logs, auth failures, sudo/ssh events, and active sockets. {_EVIDENCE_RULE}",
         "task": (
-            "1. Check available auth/network CSVs via list_artifacts() (e.g. uac_auth_logs.csv, uac_utmp_wtmp.csv, uac_network_connections.csv, uac_hosts.csv, or Windows EVTX/network).\n"
-            "2. Query authentication failures, ssh/sudo/user_mgmt events, external/unusual network connections, and listening ports.\n"
+            "1. Check list_artifacts() for auth/network artifacts (Windows: 4624, 4625, 4648, 4672, remote_rdp, local_rdp, tcpvcon_parsed, netstat_parsed, ogre_network_config, ogre_srum_network_connectivity_usage, ad_computers; Linux: uac_auth_logs, uac_logins, uac_utmp_wtmp, uac_network_connections, uac_lsof_network, uac_firewall_rules, uac_ssh_known_hosts, uac_hosts).\n"
+            "2. Use aggregate_artifact() on ip_address/target_user_name/EventCategory and query_csv() on auth failures, RDP/SSH/sudo/user_mgmt events, external connections, and listening ports.\n"
             "3. Highlight suspicious IPs, accounts, or lateral movement indicators."
         ),
     },
@@ -81,8 +81,8 @@ class DfirMultiAgentOrchestrator:
 
         extra_focus = f"\n\nAdditional analyst focus:\n{analyst_prompt}" if analyst_prompt else ""
 
-        # Stage 1: Run 4 domain specialists in parallel
-        stage1_results: List[Dict[str, Any]] = []
+        # Stage 1: Run 4 domain specialists in parallel while keeping deterministic role order
+        stage1_by_role: Dict[str, Dict[str, Any]] = {}
         with ThreadPoolExecutor(max_workers=4) as pool:
             futures = {
                 pool.submit(
@@ -100,9 +100,10 @@ class DfirMultiAgentOrchestrator:
             for fut in as_completed(futures):
                 role = futures[fut]
                 try:
-                    stage1_results.append(fut.result())
+                    stage1_by_role[role] = fut.result()
                 except Exception as e:
-                    stage1_results.append({"agent": role, "model": self.client.fast_model, "steps": 0, "findings": f"Error: {e}"})
+                    stage1_by_role[role] = {"agent": role, "model": self.client.fast_model, "steps": 0, "findings": f"Error: {e}"}
+        stage1_results: List[Dict[str, Any]] = [stage1_by_role[spec["role"]] for spec in SPECIALIST_SPECS]
 
         # Stage 2: Timeline Pivot Agent
         stage1_digest = "\n\n".join(f"### {r['agent']}\n{r['findings']}" for r in stage1_results)
@@ -145,7 +146,9 @@ class DfirMultiAgentOrchestrator:
             ],
             model=self.client.model,
         )
-        final_md = (((synth_resp.get("choices") or [{}])[0]).get("message") or {}).get("content", "").strip()
+        final_md = ((((synth_resp.get("choices") or [{}])[0]).get("message") or {}).get("content") or "").strip()
+        if not final_md:
+            final_md = "*(Aucun contenu retourné par le modèle de synthèse.)*"
 
         self.report_dir.mkdir(parents=True, exist_ok=True)
         md_path = self.report_dir / "dfir_ai_report.md"

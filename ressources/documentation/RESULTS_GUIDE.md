@@ -43,6 +43,7 @@ All uploaded archives and parsed outputs live in `SHARED_FOLDER_PATH` (configure
 └── parsed/
     ├── ogre_results/           # Raw DFIR-Ogre outputs (JSONL per artifact category, raw_data/, ogre_exec_logs/)
     ├── parsed_for_human/       # Clean pipe-delimited CSVs for rapid CLI/spreadsheet triage + small_timeline.csv
+    ├── parsed_for_ia/          # AI-optimized bundle (artifacts/*.jsonl, high_signal_timeline.jsonl, host_summary.json, schema_catalog.json)
     ├── timeline/               # Native DFIR-Ogre timeline CSVs (*.timeline.csv, ORC only when ogre_timeline is enabled)
     └── siemIngestion/          # ECS JSONL files for Vector (vector_export_wazuh.jsonl / vector_export_elk.jsonl)
 ```
@@ -80,6 +81,7 @@ All files use pipe-delimited (`|`) CSV format for fast `ripgrep` (`rg`) searches
 └── parsed/
     ├── live_response/          # Direct copy of UAC live_response/ folder
     ├── parsed_for_human/       # Pipe-delimited CSV triage files
+    ├── parsed_for_ia/          # AI-optimized JSONL artifacts, high_signal_timeline.jsonl, host_summary.json, schema_catalog.json
     │   ├── uac_bodyfile.csv            # Chronologically sorted MACB bodyfile CSV
     │   ├── uac_systeminfo.csv          # OS, hostname, env.txt, sysctl -a, /etc/passwd, /etc/group
     │   ├── uac_process.csv             # Running processes (ps) & binary hashes

@@ -141,6 +141,7 @@ services:
       - ${BULK_HOST_PATH:-${SHARED_FOLDER_PATH}/bulk_ingest}:/python-docker/shared_files/bulk_ingest
       - ./APPEngine/WAPP_MODULE:/python-docker/WAPP_MODULE
       - ./APPEngine/LAPP_MODULE:/python-docker/LAPP_MODULE
+      - ./APPEngine/ai_export.py:/python-docker/ai_export.py:ro
     depends_on:
       - redis
     networks:
@@ -175,6 +176,7 @@ services:
       - ${BULK_HOST_PATH:-${SHARED_FOLDER_PATH}/bulk_ingest}:/python-docker/shared_files/bulk_ingest
       - ./APPEngine/WAPP_MODULE:/python-docker/WAPP_MODULE
       - ./APPEngine/LAPP_MODULE:/python-docker/LAPP_MODULE
+      - ./APPEngine/ai_export.py:/python-docker/ai_export.py:ro
       - ./APPEngine/bulk_ingest.py:/python-docker/bulk_ingest.py:ro
     env_file:
       - .env
@@ -193,6 +195,7 @@ services:
       - wappNet
 
   wapp_ai:
+    profiles: ["ai"]
     restart: always
     user: "${UID:-1001}:${GID:-1001}"
     container_name: "wapp_ai"
@@ -203,6 +206,7 @@ services:
     env_file:
       - .env
     environment:
+      SHARED_FOLDER_PATH: /python-docker/shared_files/
       CELERY_BROKER_URL: ${REDIS_URL}
       CELERY_RESULT_BACKEND: ${REDIS_URL}
       LLM_BASE_URL: ${LLM_BASE_URL:-}
@@ -213,6 +217,8 @@ services:
     volumes:
       - ${SHARED_FOLDER_PATH}:/python-docker/shared_files/
       - ./AIEngine:/python-docker
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     depends_on:
       - redis
     networks:

@@ -115,6 +115,14 @@ BULK_HOST_PATH=$(realpath -m "$BULK_HOST_PATH" 2>/dev/null || echo "$BULK_HOST_P
 read -p "Enter number of parallel workers (Default: 1): " WORKER_COUNT_INPUT
 WORKER_COUNT=${WORKER_COUNT_INPUT:-1}
 
+read -p "Install/enable embedded DFIR AI Engine container (wapp_ai)? Choose 'n' if externalized on another machine (Y/n): " -n 1 -r INSTALL_AI_REPLY
+echo ""
+if [[ $INSTALL_AI_REPLY =~ ^[Nn]$ ]]; then
+    ENABLE_AI_ENGINE=false
+else
+    ENABLE_AI_ENGINE=true
+fi
+
 # Create required directories with safe permissions
 mkdir -p "$SHARED_PATH" "$SHARED_PATH/redis_db" "$SHARED_PATH/depot" "$SHARED_PATH/work" "$BULK_HOST_PATH" api/db
 
@@ -138,6 +146,27 @@ update_env "BULK_SCAN_INTERVAL" "15"
 update_env "BULK_STABILITY_TIME" "5"
 update_env "BULK_DEFAULT_CASE" "\"Auto_Bulk\""
 update_env "WORKER_COUNT" "$WORKER_COUNT"
+if [ "$ENABLE_AI_ENGINE" = true ]; then
+    update_env "COMPOSE_PROFILES" "\"ai\""
+    export COMPOSE_PROFILES="ai"
+    read -p "Configure LLM endpoint for AI Engine now? (y/N): " -n 1 -r CONFIG_LLM_REPLY
+    echo ""
+    if [[ $CONFIG_LLM_REPLY =~ ^[Yy]$ ]]; then
+        read -p "  LLM_BASE_URL (e.g. http://host.docker.internal:11434/v1): " LLM_URL_INPUT
+        read -p "  LLM_MODEL (e.g. qwen2.5:32b): " LLM_MODEL_INPUT
+        read -p "  LLM_FAST_MODEL (optional, defaults to LLM_MODEL): " LLM_FAST_INPUT
+        read -s -p "  LLM_API_KEY (default: ollama): " LLM_KEY_INPUT
+        echo ""
+        [ -n "$LLM_URL_INPUT" ] && update_env "LLM_BASE_URL" "\"$LLM_URL_INPUT\""
+        [ -n "$LLM_MODEL_INPUT" ] && update_env "LLM_MODEL" "\"$LLM_MODEL_INPUT\""
+        [ -n "$LLM_FAST_INPUT" ] && update_env "LLM_FAST_MODEL" "\"$LLM_FAST_INPUT\""
+        [ -n "$LLM_KEY_INPUT" ] && update_env "LLM_API_KEY" "\"$LLM_KEY_INPUT\""
+    fi
+else
+    update_env "COMPOSE_PROFILES" "\"\""
+    export COMPOSE_PROFILES=""
+    echo -e "${YELLOW}[i] Skipping local wapp_ai container (AIEngine externalized/disabled). You can enable it later via COMPOSE_PROFILES=ai in .env.${NC}"
+fi
 update_env "UID" "$TARGET_UID"
 update_env "GID" "$TARGET_GID"
 
@@ -199,6 +228,11 @@ echo -e "  Password: ${YELLOW}${ADMIN_PASS}${NC}"
 echo -e "API Endpoint: ${YELLOW}https://${WAPP_HOST}/api/${NC}"
 echo -e "Your results will be saved in: ${YELLOW}${SHARED_PATH}${NC}"
 echo -e "Bulk ingest drop folder:     ${YELLOW}${BULK_HOST_PATH}${NC}"
+if [ "$ENABLE_AI_ENGINE" = true ]; then
+    echo -e "Embedded AI Engine:          ${GREEN}Enabled (wapp_ai)${NC}"
+else
+    echo -e "Embedded AI Engine:          ${YELLOW}Disabled / Externalized (COMPOSE_PROFILES=\"\")${NC}"
+fi
 echo ""
 echo -e "${CYAN}Management CLI available:${NC}"
 echo -e "  Check status:   ${GREEN}./wfapp.sh status${NC}"

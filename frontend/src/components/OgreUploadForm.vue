@@ -389,6 +389,11 @@ const MODULE_META = {
     badge: 'Post-processing',
     description: 'Removes exact duplicate rows across generated CSV files to keep exports compact.'
   },
+  ai_export: {
+    label: 'AI-Optimized Export (parsed_for_ia)',
+    badge: 'AI · Recommended',
+    description: 'Generates normalized JSONL artifacts, high_signal_timeline.jsonl, host_summary.json, schema_catalog.json, and timeline_buckets.json inside parsed/parsed_for_ia/ for fast AI agent triage.'
+  },
   wazuh: {
     label: 'Ship to Wazuh (Vector)',
     badge: 'SIEM',
@@ -444,7 +449,7 @@ const isModuleVisible = (moduleName) => {
   if (MANDATORY_MODULES.includes(moduleName)) return false
   return (
     moduleName.startsWith('ogre')
-    || ['wazuh', 'elk', 'rename_from_orc', 'restore', 'create_timeline', 'clean_duplicates'].includes(moduleName)
+    || ['wazuh', 'elk', 'rename_from_orc', 'restore', 'create_timeline', 'clean_duplicates', 'ai_export'].includes(moduleName)
     || STANDALONE_MODULES.includes(moduleName)
   )
 }
@@ -556,6 +561,7 @@ const useFallbackPipelines = () => {
     { name: 'ogre_timeline', type: 'postprocessor' },
     { name: 'create_timeline', type: 'postprocessor' },
     { name: 'clean_duplicates', type: 'postprocessor' },
+    { name: 'ai_export', type: 'postprocessor' },
     { name: 'wazuh', type: 'postprocessor' },
     { name: 'elk', type: 'postprocessor' }
   ]

@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WFAPP · DFIR AI Standalone</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --panel: #111827;
+      --panel-2: #1e293b;
+      --border: #334155;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #6366f1;
+      --accent-2: #4f46e5;
+      --ok: #34d399;
+      --warn: #fbbf24;
+      --err: #f87171;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: radial-gradient(circle at top right, #1e1b4b 0%, var(--bg) 45%);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      padding: 1.25rem;
+    }
+    .app { width: 100%; max-width: 1080px; display: flex; flex-direction: column; gap: 1rem; }
+    .card {
+      background: rgba(17, 24, 39, 0.9);
+      border: 1px solid var(--border);
+      border-radius: 0.9rem;
+      padding: 1.25rem;
+      backdrop-filter: blur(8px);
+    }
+    .header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.75rem; }
+    .title { font-size: 1.25rem; font-weight: 700; margin: 0; }
+    .subtitle { font-size: 0.8rem; color: var(--muted); margin: 0.25rem 0 0; }
+    .pills { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+    .pill {
+      font-size: 0.72rem; font-weight: 600; padding: 0.25rem 0.6rem; border-radius: 999px;
+      background: var(--panel-2); border: 1px solid var(--border); color: var(--muted);
+    }
+    .pill.ok { color: var(--ok); border-color: rgba(52,211,153,0.4); }
+    .controls { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: flex-end; }
+    .field { display: flex; flex-direction: column; gap: 0.35rem; flex: 1; min-width: 240px; }
+    label { font-size: 0.75rem; font-weight: 700; text-transform: uppercase; color: var(--muted); letter-spacing: 0.04em; }
+    select, textarea, input {
+      background: #0f172a; border: 1px solid var(--border); border-radius: 0.55rem;
+      color: var(--text); padding: 0.65rem 0.8rem; font-size: 0.9rem; outline: none; font-family: inherit;
+    }
+    select:focus, textarea:focus, input:focus { border-color: var(--accent); }
+    .btn {
+      border: none; border-radius: 0.55rem; padding: 0.65rem 1rem; font-weight: 600; cursor: pointer;
+      background: var(--accent); color: #fff; font-size: 0.88rem; transition: background 0.15s;
+    }
+    .btn:hover:not(:disabled) { background: var(--accent-2); }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-sec { background: var(--panel-2); border: 1px solid var(--border); color: var(--text); }
+    .btn-sec:hover:not(:disabled) { background: #334155; }
+    .tabs { display: flex; gap: 0.5rem; background: #0f172a; padding: 0.3rem; border-radius: 0.65rem; border: 1px solid var(--border); }
+    .tab {
+      flex: 1; border: none; background: transparent; color: var(--muted); font-weight: 600;
+      padding: 0.5rem; border-radius: 0.45rem; cursor: pointer;
+    }
+    .tab.active { background: var(--accent); color: #fff; }
+    .chat-box {
+      height: 430px; overflow-y: auto; background: #0f172a; border: 1px solid var(--border);
+      border-radius: 0.75rem; padding: 1rem; display: flex; flex-direction: column; gap: 0.75rem;
+    }
+    .empty { margin: auto; text-align: center; color: var(--muted); max-width: 480px; font-size: 0.88rem; }
+    .bubble { max-width: 88%; padding: 0.75rem 0.95rem; border-radius: 0.75rem; }
+    .bubble.user { align-self: flex-end; background: rgba(79, 70, 229, 0.32); border: 1px solid rgba(129, 140, 248, 0.45); }
+    .bubble.ai { align-self: flex-start; background: var(--panel-2); border: 1px solid var(--border); }
+    .meta { display: flex; justify-content: space-between; gap: 0.75rem; font-size: 0.7rem; font-weight: 700; color: var(--muted); margin-bottom: 0.3rem; }
+    .tools { color: var(--ok); }
+    pre { margin: 0; white-space: pre-wrap; word-break: break-word; font-family: inherit; font-size: 0.88rem; line-height: 1.5; }
+    .input-row { display: flex; gap: 0.65rem; margin-top: 0.75rem; }
+    .input-row textarea { flex: 1; resize: vertical; }
+    .banner { padding: 0.7rem 0.9rem; border-radius: 0.55rem; font-size: 0.84rem; font-weight: 600; }
+    .banner.info { background: rgba(99,102,241,0.16); color: #a5b4fc; }
+    .banner.ok { background: rgba(16,185,129,0.16); color: var(--ok); }
+    .banner.err { background: rgba(239,68,68,0.16); color: var(--err); }
+    .report-box { max-height: 480px; overflow-y: auto; background: #0f172a; border: 1px solid var(--border); border-radius: 0.75rem; padding: 1rem; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="card header">
+      <div>
+        <h1 class="title">WFAPP DFIR AIEngine · Standalone</h1>
+        <p class="subtitle" id="shareLabel">Loading share status...</p>
+      </div>
+      <div class="pills" id="statusPills"></div>
+    </div>
+
+    <div id="llmWarn" class="banner err hidden">
+      LLM not configured: set <code>LLM_BASE_URL</code> and <code>LLM_MODEL</code> in <code>.env</code> and restart the server.
+    </div>
+
+    <div class="card">
+      <div class="controls" style="margin-bottom: 0.9rem;">
+        <div class="field">
+          <label for="machineSelect">Parsed Machine (Case / Machine)</label>
+          <select id="machineSelect"></select>
+        </div>
+        <button class="btn btn-sec" id="refreshBtn" type="button">↻ Refresh</button>
+      </div>
+
+      <div class="tabs" style="margin-bottom: 0.9rem;">
+        <button class="tab active" id="tabChat" type="button">💬 Interactive DFIR Chat</button>
+        <button class="tab" id="tabReport" type="button">📋 Full Multi-Agent Report</button>
+      </div>
+
+      <div id="paneChat">
+        <div class="chat-box" id="chatBox">
+          <div class="empty">
+            <p><strong>Ask any DFIR question about this machine.</strong></p>
+            <p>Backed by DuckDB over <code>parsed_for_ia/</code> &amp; <code>parsed_for_human/</code>.</p>
+          </div>
+        </div>
+        <div class="input-row">
+          <textarea id="chatInput" rows="2" placeholder="Ask a question... (Enter to send, Shift+Enter for newline)"></textarea>
+          <div style="display:flex; flex-direction:column; gap:0.4rem;">
+            <button class="btn" id="sendBtn" type="button">Send</button>
+            <button class="btn btn-sec" id="clearBtn" type="button">Clear</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="paneReport" class="hidden">
+        <div class="field" style="margin-bottom:0.75rem;">
+          <label for="analystPrompt">Analyst Focus / Hypothesis (Optional)</label>
+          <textarea id="analystPrompt" rows="2" placeholder="e.g. Check persistence, WMI/PowerShell activity, lateral movement..."></textarea>
+        </div>
+        <div style="display:flex; gap:0.65rem; margin-bottom:0.75rem;">
+          <button class="btn" id="analyzeBtn" type="button" style="flex:1;">Launch Multi-Agent DFIR Analysis</button>
+          <button class="btn btn-sec hidden" id="downloadBtn" type="button">Download .md</button>
+        </div>
+        <div id="reportBanner" class="banner info hidden" style="margin-bottom:0.75rem;"></div>
+        <div id="reportBox" class="report-box hidden"><pre id="reportPre"></pre></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const state = {
+      llmConfigured: false,
+      machines: [],
+      history: [],
+      busyChat: false,
+      busyReport: false,
+      reportText: '',
+      apiKey: localStorage.getItem('wfapp_ai_key') || ''
+    };
+
+    const headers = () => {
+      const h = { 'Content-Type': 'application/json' };
+      if (state.apiKey) h['Authorization'] = 'Bearer ' + state.apiKey;
+      return h;
+    };
+
+    const el = (id) => document.getElementById(id);
+
+    async function loadStatusAndCases() {
+      const [hResp, cResp] = await Promise.all([
+        fetch('/api/health', { headers: headers() }),
+        fetch('/api/cases', { headers: headers() })
+      ]);
+      if (hResp.status === 401 || cResp.status === 401) {
+        const key = prompt('Enter AI_SERVER_API_KEY:');
+        if (key) {
+          state.apiKey = key.trim();
+          localStorage.setItem('wfapp_ai_key', state.apiKey);
+          return loadStatusAndCases();
+        }
+      }
+      const health = await hResp.json();
+      const cases = await cResp.json();
+      state.llmConfigured = !!health.llm_configured;
+      el('llmWarn').classList.toggle('hidden', state.llmConfigured);
+      el('shareLabel').textContent = `Share: ${health.share || ''} · Model: ${health.llm_model || 'unconfigured'}`;
+
+      const pills = el('statusPills');
+      pills.innerHTML = '';
+      const llmPill = document.createElement('span');
+      llmPill.className = `pill ${state.llmConfigured ? 'ok' : ''}`;
+      llmPill.textContent = `LLM: ${state.llmConfigured ? 'Ready' : 'Not configured'}`;
+      pills.appendChild(llmPill);
+      (health.modes || []).forEach(m => {
+        const p = document.createElement('span');
+        p.className = 'pill ok';
+        p.textContent = m;
+        pills.appendChild(p);
+      });
+
+      state.machines = cases.machines || [];
+      const sel = el('machineSelect');
+      const prev = sel.value;
+      sel.innerHTML = '';
+      if (!state.machines.length) {
+        sel.innerHTML = '<option value="">No parsed machines found</option>';
+      } else {
+        state.machines.forEach(m => {
+          const opt = document.createElement('option');
+          opt.value = m.target;
+          opt.textContent = `${m.target}${m.has_ia_pack ? ' [IA]' : ''}${m.has_report ? ' ✓' : ''}`;
+          sel.appendChild(opt);
+        });
+        if (prev && state.machines.some(m => m.target === prev)) sel.value = prev;
+      }
+      loadExistingReport();
+    }
+
+    function renderChat() {
+      const box = el('chatBox');
+      if (!state.history.length && !state.busyChat) {
+        box.innerHTML = '<div class="empty"><p><strong>Ask any DFIR question about this machine.</strong></p><p>Backed by DuckDB over <code>parsed_for_ia/</code> &amp; <code>parsed_for_human/</code>.</p></div>';
+        return;
+      }
+      box.innerHTML = '';
+      state.history.forEach(m => {
+        const div = document.createElement('div');
+        div.className = 'bubble ' + (m.role === 'user' ? 'user' : 'ai');
+        const meta = document.createElement('div');
+        meta.className = 'meta';
+        const who = document.createElement('span');
+        who.textContent = m.role === 'user' ? 'Analyst' : 'DFIR AI';
+        meta.appendChild(who);
+        if (m.tools && m.tools.length) {
+          const toolsSpan = document.createElement('span');
+          toolsSpan.className = 'tools';
+          toolsSpan.textContent = 'Tools: ' + m.tools.join(', ');
+          meta.appendChild(toolsSpan);
+        }
+        div.appendChild(meta);
+        const pre = document.createElement('pre');
+        pre.textContent = m.content;
+        div.appendChild(pre);
+        box.appendChild(div);
+      });
+      if (state.busyChat) {
+        const div = document.createElement('div');
+        div.className = 'bubble ai';
+        div.innerHTML = '<div class="meta"><span>DFIR AI</span></div><pre>Querying DuckDB & analyzing artifacts...</pre>';
+        box.appendChild(div);
+      }
+      box.scrollTop = box.scrollHeight;
+    }
+
+    async function sendChat() {
+      const target = el('machineSelect').value;
+      const msg = el('chatInput').value.trim();
+      if (!target || !msg || state.busyChat || !state.llmConfigured) return;
+
+      const histPayload = state.history.map(m => ({ role: m.role, content: m.content }));
+      state.history.push({ role: 'user', content: msg });
+      el('chatInput').value = '';
+      state.busyChat = true;
+      renderChat();
+
+      try {
+        const resp = await fetch('/api/chat', {
+          method: 'POST',
+          headers: headers(),
+          body: JSON.stringify({ target, message: msg, history: histPayload })
+        });
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(data.error || 'Chat failed');
+        state.history.push({ role: 'assistant', content: data.reply || '(No response)', tools: data.tools_used || [] });
+      } catch (e) {
+        state.history.push({ role: 'assistant', content: 'Error: ' + e.message });
+      } finally {
+        state.busyChat = false;
+        renderChat();
+      }
+    }
+
+    async function loadExistingReport() {
+      const target = el('machineSelect').value;
+      el('reportBox').classList.add('hidden');
+      el('downloadBtn').classList.add('hidden');
+      el('reportBanner').classList.add('hidden');
+      state.reportText = '';
+      if (!target) return;
+      try {
+        const resp = await fetch('/api/report?target=' + encodeURIComponent(target), { headers: headers() });
+        if (resp.ok) {
+          const data = await resp.json();
+          if (data.ready && data.report) {
+            showReport(data.report, 'Loaded existing DFIR AI report.', 'ok');
+          }
+        }
+      } catch {}
+    }
+
+    function showReport(text, msg, cls) {
+      state.reportText = text;
+      el('reportPre').textContent = text;
+      el('reportBox').classList.remove('hidden');
+      el('downloadBtn').classList.remove('hidden');
+      const b = el('reportBanner');
+      b.textContent = msg;
+      b.className = 'banner ' + cls;
+      b.classList.remove('hidden');
+    }
+
+    async function startAnalysis() {
+      const target = el('machineSelect').value;
+      if (!target || state.busyReport || !state.llmConfigured) return;
+      state.busyReport = true;
+      el('analyzeBtn').disabled = true;
+      const b = el('reportBanner');
+      b.textContent = 'Running multi-agent DFIR investigation...';
+      b.className = 'banner info';
+      b.classList.remove('hidden');
+
+      try {
+        const resp = await fetch('/api/analyze', {
+          method: 'POST',
+          headers: headers(),
+          body: JSON.stringify({ target, analystPrompt: el('analystPrompt').value.trim() })
+        });
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(data.error || 'Failed to queue analysis');
+        pollReport(data.jobId);
+      } catch (e) {
+        b.textContent = e.message;
+        b.className = 'banner err';
+        state.busyReport = false;
+        el('analyzeBtn').disabled = false;
+      }
+    }
+
+    function pollReport(jobId) {
+      const timer = setInterval(async () => {
+        try {
+          const resp = await fetch('/api/report?jobId=' + encodeURIComponent(jobId), { headers: headers() });
+          const data = await resp.json();
+          if (resp.status === 404 || data.ready) {
+            clearInterval(timer);
+            state.busyReport = false;
+            el('analyzeBtn').disabled = false;
+            if (resp.ok && data.status === 'finished') {
+              showReport(data.report, 'AI DFIR investigation complete.', 'ok');
+              loadStatusAndCases();
+            } else {
+              const b = el('reportBanner');
+              b.textContent = data.error || (resp.status === 404 ? 'Analysis job not found (server may have restarted).' : 'Analysis failed.');
+              b.className = 'banner err';
+            }
+          }
+        } catch {}
+      }, 2500);
+    }
+
+    el('tabChat').onclick = () => {
+      el('tabChat').classList.add('active'); el('tabReport').classList.remove('active');
+      el('paneChat').classList.remove('hidden'); el('paneReport').classList.add('hidden');
+    };
+    el('tabReport').onclick = () => {
+      el('tabReport').classList.add('active'); el('tabChat').classList.remove('active');
+      el('paneReport').classList.remove('hidden'); el('paneChat').classList.add('hidden');
+    };
+    el('refreshBtn').onclick = loadStatusAndCases;
+    el('machineSelect').onchange = () => { state.history = []; renderChat(); loadExistingReport(); };
+    el('sendBtn').onclick = sendChat;
+    el('clearBtn').onclick = () => { state.history = []; renderChat(); };
+    el('chatInput').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendChat(); }
+    });
+    el('analyzeBtn').onclick = startAnalysis;
+    el('downloadBtn').onclick = () => {
+      const blob = new Blob([state.reportText], { type: 'text/markdown;charset=utf-8' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = (el('machineSelect').value.replace(/\//g, '_') || 'dfir') + '_ai_report.md';
+      a.click();
+    };
+
+    loadStatusAndCases();
+  </script>
+</body>
+</html>

@@ -1,0 +1,16 @@
+.git
+.gitignore
+.env
+.env.*
+!.env.example
+__pycache__
+*.pyc
+*.pyo
+.venv
+venv
+shared_files/*
+tests
+README.md
+.vscode
+.idea
+.DS_Store

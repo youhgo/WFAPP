@@ -155,7 +155,7 @@ def _process_upload(is_ogre_mode):
                 allowed_ogre = [
                     "wazuh", "elk", "extract", "rename_from_orc", "restore",
                     "process", "network", "system_info", "scripts", "forensic_extras",
-                    "clean_duplicates", "create_timeline", "ogre_timeline"
+                    "clean_duplicates", "create_timeline", "ogre_timeline", "ai_export"
                 ]
                 for k in list(content["parser_config"].keys()):
                     if not k.startswith("ogre_") and k not in allowed_ogre:

@@ -22,10 +22,12 @@ else
     exit 1
 fi
 
-# Load environment variables if available
+# Load environment variables if available (export so COMPOSE_PROFILES reaches docker compose / docker-compose)
 if [ -f .env ]; then
+    set -a
     # shellcheck disable=SC1091
     source <(grep -E '^[A-Za-z0-9_]+=' .env | sed 's/\r$//') 2>/dev/null || true
+    set +a
 fi
 
 WAPP_HOST="${WAPP_API_HOST:-wapp.localhost}"

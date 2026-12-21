@@ -11,7 +11,7 @@
     </div>
 
     <div v-if="!llmConfigured" class="status-banner status-info mb-4">
-      LLM non configuré : renseignez <code>LLM_BASE_URL</code> et <code>LLM_MODEL</code> dans <code>.env</code> puis redémarrez <code>wapp_ai</code> et <code>wapp_api</code> pour activer l'analyse IA.
+      LLM not configured: set <code>LLM_BASE_URL</code> and <code>LLM_MODEL</code> in <code>.env</code>, then restart <code>wapp_ai</code> and <code>wapp_api</code> to enable AI analysis.
     </div>
 
     <div class="form-row mb-4">
@@ -50,7 +50,7 @@
         <div v-if="chatMessages.length === 0" class="chat-empty">
           <p class="m-0 font-semibold">Ask any DFIR question about this machine.</p>
           <p class="m-0 text-xs text-muted mt-1">
-            Examples: "Quelles persistances suspectes as-tu trouvées ?", "Cherche l'IP 192.168.1.50 dans les logs", "Résume l'historique shell de l'utilisateur hro".
+            Examples: "What suspicious persistence mechanisms did you find?", "Search IP 10.129.242.110 across logs", "Summarize PowerShell console history".
           </p>
         </div>
 
@@ -81,7 +81,7 @@
           rows="2"
           class="input-field flex-1"
           placeholder="Ask a question about this case... (Enter to send, Shift+Enter for newline)"
-          :disabled="!selectedCase || !selectedMachine || isChatting"
+          :disabled="!llmConfigured || !selectedCase || !selectedMachine || isChatting"
           @keydown.enter.exact.prevent="sendChat"
         ></textarea>
         <div class="d-flex flex-col gap-2">
@@ -89,7 +89,7 @@
             type="button"
             @click="sendChat"
             class="btn btn-primary"
-            :disabled="!selectedCase || !selectedMachine || isChatting || !chatInput.trim()"
+            :disabled="!llmConfigured || !selectedCase || !selectedMachine || isChatting || !chatInput.trim()"
           >
             Send
           </button>
@@ -122,7 +122,7 @@
           type="button"
           @click="startAnalysis"
           class="btn btn-primary flex-1 py-3 font-bold"
-          :disabled="isRunning || !selectedCase || !selectedMachine"
+          :disabled="!llmConfigured || isRunning || !selectedCase || !selectedMachine"
         >
           {{ isRunning ? 'Multi-Agent Investigation Running...' : 'Launch Multi-Agent DFIR Analysis' }}
         </button>
@@ -263,10 +263,12 @@ const sendChat = async () => {
 
 const pollChat = (taskId) => {
   if (chatPollTimer) clearInterval(chatPollTimer)
+  let errorCount = 0
   chatPollTimer = setInterval(async () => {
     try {
       const resp = await fetch(`/api/ai/chat?taskId=${encodeURIComponent(taskId)}`)
       const data = await resp.json()
+      errorCount = 0
       if (data.ready) {
         clearInterval(chatPollTimer)
         chatPollTimer = null
@@ -285,7 +287,19 @@ const pollChat = (taskId) => {
         }
         scrollToBottom()
       }
-    } catch {}
+    } catch {
+      errorCount += 1
+      if (errorCount >= 10) {
+        clearInterval(chatPollTimer)
+        chatPollTimer = null
+        isChatting.value = false
+        chatMessages.value.push({
+          role: 'assistant',
+          content: 'Error: lost connection while polling AI response.',
+        })
+        scrollToBottom()
+      }
+    }
   }, 1500)
 }
 
@@ -319,10 +333,12 @@ const startAnalysis = async () => {
 
 const pollReport = (taskId) => {
   if (reportPollTimer) clearInterval(reportPollTimer)
+  let errorCount = 0
   reportPollTimer = setInterval(async () => {
     try {
       const resp = await fetch(`/api/ai/report?taskId=${encodeURIComponent(taskId)}`)
       const data = await resp.json()
+      errorCount = 0
       if (data.ready) {
         clearInterval(reportPollTimer)
         reportPollTimer = null
@@ -337,7 +353,16 @@ const pollReport = (taskId) => {
           statusType.value = 'error'
         }
       }
-    } catch {}
+    } catch {
+      errorCount += 1
+      if (errorCount >= 10) {
+        clearInterval(reportPollTimer)
+        reportPollTimer = null
+        isRunning.value = false
+        statusMsg.value = 'Lost connection while polling AI report.'
+        statusType.value = 'error'
+      }
+    }
   }, 3000)
 }
 

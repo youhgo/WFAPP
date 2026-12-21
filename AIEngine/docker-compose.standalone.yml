@@ -1,0 +1,88 @@
+# Standalone deployment of WFAPP DFIR AIEngine (no APPEngine / API / UI required)
+# Modes:
+#   1) Standalone Chat + OpenAI endpoint + MCP/OpenAPI server (port 8090):
+#        docker compose -f docker-compose.standalone.yml up -d --build ai_server
+#   2) Distributed GPU Celery worker connected to the main WFAPP Redis:
+#        docker compose -f docker-compose.standalone.yml --profile worker up -d --build ai_worker
+#   3) One-shot CLI:
+#        docker compose -f docker-compose.standalone.yml run --rm ai_cli list
+
+services:
+  ai_server:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: wfapp_ai_server
+    restart: unless-stopped
+    user: "${UID:-1000}:${GID:-1000}"
+    env_file:
+      - path: .env
+        required: false
+    ports:
+      - "${AI_SERVER_PORT:-8090}:8090"
+    environment:
+      SHARED_FOLDER_PATH: /python-docker/shared_files/
+      AI_SERVER_PORT: 8090
+      AI_SERVER_MODE: ${AI_SERVER_MODE:-all}
+      AI_SERVER_API_KEY: ${AI_SERVER_API_KEY:-}
+      AI_DEFAULT_MACHINE: ${AI_DEFAULT_MACHINE:-}
+      LLM_BASE_URL: ${LLM_BASE_URL:-http://host.docker.internal:11434/v1}
+      LLM_API_KEY: ${LLM_API_KEY:-ollama}
+      LLM_MODEL: ${LLM_MODEL:-}
+      LLM_FAST_MODEL: ${LLM_FAST_MODEL:-}
+      LLM_TIMEOUT: ${LLM_TIMEOUT:-300}
+    volumes:
+      - ${SHARE_PATH:-./shared_files}:/python-docker/shared_files
+      - .:/python-docker
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    command: ["python3", "-u", "/python-docker/server.py"]
+
+  ai_worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    profiles: ["worker"]
+    container_name: wfapp_ai_worker_standalone
+    restart: unless-stopped
+    user: "${UID:-1000}:${GID:-1000}"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      SHARED_FOLDER_PATH: /python-docker/shared_files/
+      CELERY_BROKER_URL: ${CELERY_BROKER_URL:-redis://localhost:6379/0}
+      CELERY_RESULT_BACKEND: ${CELERY_RESULT_BACKEND:-redis://localhost:6379/0}
+      LLM_BASE_URL: ${LLM_BASE_URL:-http://host.docker.internal:11434/v1}
+      LLM_API_KEY: ${LLM_API_KEY:-ollama}
+      LLM_MODEL: ${LLM_MODEL:-}
+      LLM_FAST_MODEL: ${LLM_FAST_MODEL:-}
+      LLM_TIMEOUT: ${LLM_TIMEOUT:-300}
+    volumes:
+      - ${SHARE_PATH:-./shared_files}:/python-docker/shared_files
+      - .:/python-docker
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  ai_cli:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    profiles: ["cli"]
+    user: "${UID:-1000}:${GID:-1000}"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      SHARED_FOLDER_PATH: /python-docker/shared_files/
+      LLM_BASE_URL: ${LLM_BASE_URL:-http://host.docker.internal:11434/v1}
+      LLM_API_KEY: ${LLM_API_KEY:-ollama}
+      LLM_MODEL: ${LLM_MODEL:-}
+      LLM_FAST_MODEL: ${LLM_FAST_MODEL:-}
+      LLM_TIMEOUT: ${LLM_TIMEOUT:-300}
+    volumes:
+      - ${SHARE_PATH:-./shared_files}:/python-docker/shared_files
+      - .:/python-docker
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    entrypoint: ["python3", "/python-docker/cli.py"]

@@ -9,7 +9,7 @@
 ![Wazuh Ready](https://img.shields.io/badge/SIEM-Wazuh%20%7C%20ELK%20via%20Vector-orange)
 ![License](https://img.shields.io/badge/License-Apache%202.0-blue)
 
-WFAPP is a modular, streaming forensic pipeline designed to extract, parse, and normalize **Windows** (DFIR-ORC & KAPE) and **Linux/Unix** (UAC) collections. It orchestrates **DFIR-Ogre** (`folder` mode) alongside complementary triage parsers and **Vector** to produce both human-readable CSVs (`parsed_for_human/`, unified timelines) and SIEM-ready ECS JSONL streams.
+WFAPP is a modular, streaming forensic pipeline designed to extract, parse, and normalize **Windows** (DFIR-ORC & KAPE) and **Linux/Unix** (UAC) collections. It orchestrates **DFIR-Ogre** (`folder` mode) alongside complementary triage parsers and **Vector** to produce human-readable CSVs (`parsed_for_human/`), AI-ready normalized bundles (`parsed_for_ia/`), unified timelines, and SIEM-ready ECS JSONL streams.
 
 > **Disclaimer:** This tool is intended for isolated DFIR labs and internal incident response infrastructure. Do **not** expose the API or Web UI directly to the public internet.
 

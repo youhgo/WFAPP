@@ -214,6 +214,7 @@ const FALLBACK_LINUX_PIPELINES = [
   { name: 'uac_persistence', description: 'Parses Linux persistence mechanisms & kernel/rootkit indicators: systemd, cron/at, shell profiles, SSH/PAM/sudo, kernel modules/lsmod, eBPF, hidden PIDs, core_pattern, udev, ld.so.preload, XDG autostart, and hooks.', type: 'pipeline', recommended: true },
   { name: 'uac_packages', description: 'Parses dpkg, snap, pip packages and Docker containers/images.', type: 'pipeline', recommended: false },
   { name: 'uac_timeline', description: 'Builds a unified chronologically sorted timeline CSV from all timestamped UAC artifacts.', type: 'postprocessor', recommended: true },
+  { name: 'uac_ai_export', description: 'Generates parsed/parsed_for_ia/ (normalized JSONL, host_summary.json, high_signal_timeline.jsonl) optimized for AI agents.', type: 'postprocessor', recommended: true },
   { name: 'siem_timeline', description: 'Exports the unified UAC timeline as *.timeline.csv so Vector ships it to lapp_<case>_<machine>_timeline.', type: 'export', recommended: false }
 ]
 
@@ -272,6 +273,11 @@ const UAC_META = {
     label: 'Unified UAC Timeline (CSV)',
     badge: 'Post-processing',
     description: 'Merges and chronologically sorts all timestamped UAC artifacts into a unified timeline CSV.'
+  },
+  uac_ai_export: {
+    label: 'AI-Optimized Export (parsed_for_ia)',
+    badge: 'AI · Recommended',
+    description: 'Generates normalized JSONL artifacts, high_signal_timeline.jsonl, host_summary.json, schema_catalog.json, and timeline_buckets.json inside parsed/parsed_for_ia/ for fast AI triage.'
   },
   siem_timeline: {
     label: 'Ship Timeline to SIEM',

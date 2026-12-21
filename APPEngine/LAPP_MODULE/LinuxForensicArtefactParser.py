@@ -1,6 +1,7 @@
 #!/usr/bin/python3
 import argparse
 import shutil
+import sys
 import time
 from datetime import datetime
 from pathlib import Path
@@ -97,6 +98,14 @@ class LinuxForensicArtefactParser:
         if self.ctx.main_config.get("uac_timeline", True):
             self.logger.info("[LAPP][TIMELINE] Génération de la timeline unifiée...", header="START", indentation=1)
             UacTimelineBuilder(self.ctx).build()
+
+        if self.ctx.main_config.get("uac_ai_export", True):
+            self.logger.info("[LAPP][AI_EXPORT] Génération de parsed_for_ia/...", header="START", indentation=1)
+            app_root = str(Path(__file__).resolve().parent.parent)
+            if app_root not in sys.path:
+                sys.path.insert(0, app_root)
+            from ai_export import build_parsed_for_ia
+            build_parsed_for_ia(self.ctx.machine_working_folder_path, separator=self.ctx.separator, logger=self.logger)
 
         if self.ctx.main_config.get("wazuh", False):
             self.do_wazuh()
