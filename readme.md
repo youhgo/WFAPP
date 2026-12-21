@@ -24,6 +24,7 @@ WFAPP is a modular, streaming forensic pipeline designed to extract, parse, and 
 - [Results Architecture Guide](ressources/documentation/RESULTS_GUIDE.md)
 - [SIEM Configuration Guide](ressources/documentation/SIEM_CONFIGURATION_GUIDE.md)
 - [Developer & Plugin Guide](ressources/documentation/DEVELOPER_GUIDE.md)
+- [DFIR AI Engine Guide (Integrated & Standalone)](AIEngine/README.md)
 
 ---
 
@@ -39,7 +40,12 @@ WFAPP is a modular, streaming forensic pipeline designed to extract, parse, and 
   - Parses **UAC (Unix-like Artifacts Collector)** archives (`.tar.gz`, `.tgz`, `.tar`, `.zip`).
   - Modules for `bodyfile` (chronologically sorted MACB CSV), `uac_systeminfo` (`env.txt`, `sysctl_-a.txt`, `passwd`/`group`), `uac_process`, `uac_network` (`ss`, `lsof`, `ip addr/route/neighbor`, `iptables`/`nftables`/`ufw`, `/etc/hosts`), `uac_history` (shell histories, `last`/`lastb`/`lastlog`, SSH `authorized_keys`/`known_hosts`, dotfiles, `recently-used.xbel`), `uac_logs` (`/var/log/*` including `audit.log`), `uac_journald` (optional binary systemd `.journal`), `uac_persistence` (systemd, cron/at, shell profiles, SSH/PAM/sudo, kernel modules/`lsmod`, eBPF/`bpftool`, hidden PIDs, `core_pattern`, udev, `ld.so.preload`, XDG autostart, container/package hooks), and `uac_packages`.
   - Copies `live_response/` to `parsed/live_response/`, builds a unified chronological timeline (`uac_timeline`), and optionally exports `*.timeline.csv` (`siem_timeline`) for Vector shipping.
-- **SIEM Streaming via Vector (`wapp_vector`)**:
+- **AI-Optimized Export (`parsed_for_ia/`) & Multi-Agent DFIR Engine (`AIEngine`)**:
+  - `ai_export` / `uac_ai_export` automatically generates `parsed/parsed_for_ia/` (`host_summary.json`, `schema_catalog.json`, `timeline_buckets.json`, `high_signal_timeline.jsonl`, normalized `artifacts/*.jsonl`) for fast SQL/DuckDB analysis without duplicating >20 MB bulk CSVs (`$MFT`, `Hive`, `Syslog`, `Journald`, `Bodyfile`).
+  - **Optional DFIR AI Engine (`AIEngine/`)**: Runs 4 specialist agents in parallel (*Triage*, *Persistence*, *Execution*, *Auth & Network*), a *Timeline Pivot Agent*, and a Coordinator generating `parsed/ai_report/dfir_ai_report.{md,json}`, plus an interactive DuckDB-backed DFIR chat.
+  - Works with any OpenAI-compatible LLM (offline Ollama/vLLM/LM Studio or cloud APIs) and can run embedded (`wapp_ai`) or **100% standalone** on a remote GPU server over NFS/SMB (Web UI, CLI, OpenAI `/v1`, MCP, OpenAPI Tools).
+- **Optional SIEM Streaming via Vector (`wapp_vector`)**:
+  - Selectable during installation (`COMPOSE_PROFILES="vector"` / `"ai"` in `.env`).
   - `elk_parsers` normalize Windows Ogre & standalone artifacts (`evtx`, `registry`, `lnk`, `processes`, `network`, `disk`, `system_info`) into ECS JSONL (`parsed/siemIngestion/vector_export_wazuh.jsonl` / `vector_export_elk.jsonl`).
   - Vector tails `siemIngestion/*.jsonl` and `parsed/timeline/*.timeline.csv` and ships events to Wazuh Indexer / Elasticsearch (`wapp_<case>_<machine>_<category>` and `lapp_<case>_<machine>_timeline`).
 - **Plug & Play, Low Memory Footprint**:
@@ -88,19 +94,20 @@ See [INSTALLATION_GUIDE.md](ressources/documentation/INSTALLATION_GUIDE.md), [GU
 
 ```text
 APPEngine/
+├── ai_export.py                    # Generates parsed/parsed_for_ia/ (DuckDB/AI bundle) for WAPP & LAPP
 ├── tasks.py                        # Celery entrypoints (parse_orc / parse_uac)
 ├── WAPP_MODULE/
 │   ├── WindowsForensicArtefactParser.py
 │   ├── preprocessors/              # ExtractPreProcessor, RestorePreProcessor, OgrePreProcessor, RenamePreProcessor, CleanRegexPreProcessor
 │   ├── modules/
 │   │   ├── ogre/                   # ogre_evtx, ogre_hive, ogre_mft, ogre_disk, ogre_process, ogre_lnk, ogre_prefetch, ogre_srum, ogre_webhistory, ogre_systeminfo, ogre_pipeline
-│   │   └── standalone/             # process, network, system_info, scripts
+│   │   └── standalone/             # process, network, system_info, scripts, forensic_extras
 │   ├── parsers/
 │   │   ├── ogre/                   # Streaming JSONL -> CSV parsers for DFIR-Ogre outputs
-│   │   ├── standalone/             # Network, Process, SystemInfo raw parsers
+│   │   ├── standalone/             # Network, Process, SystemInfo, ForensicExtras raw parsers
 │   │   └── elk_parsers/            # ECS normalizers for SIEM shipping (evtx, registry, lnk, prefetch, network, disk, processes, systeminfo)
 │   └── postprocessors/
-│       ├── common/                 # CreateTimelinePostProcessor (small_timeline.csv), CleanDuplicatesPostProcessor
+│       ├── common/                 # CreateTimelinePostProcessor (small_timeline.csv), CleanDuplicatesPostProcessor, AiExportPostProcessor
 │       ├── ogre/                   # OgreTimelinePostProcessor (ORC-only dfir-ogre timeline)
 │       └── siem/                   # WazuhPostProcessor, ElkPostProcessor
 └── LAPP_MODULE/
@@ -108,6 +115,15 @@ APPEngine/
     ├── modules/                    # bodyfile, uac_systeminfo, uac_process, uac_network, uac_history, uac_logs, uac_persistence, uac_packages
     ├── parsers/                    # Streaming UAC parsers
     └── postprocessors/             # UacTimelineBuilder (unified timeline + *.timeline.csv SIEM export)
+```
+
+```text
+AIEngine/                           # Optional & standalone-capable Multi-Agent DFIR Engine
+├── agents.py / agent_runner.py     # 3-stage specialist orchestrator & tool-calling loop
+├── dfir_tools.py                   # Read-only DuckDB / JSONL / CSV analytical toolbox
+├── llm_client.py                   # OpenAI-compatible HTTP client (Ollama, vLLM, Gemini, OpenAI)
+├── tasks.py                        # Celery worker (queue="ai") for integrated WFAPP mode
+└── server.py / cli.py / mcp_server.py # Standalone Web UI, CLI, OpenAI /v1 & MCP/OpenAPI server
 ```
 
 ---

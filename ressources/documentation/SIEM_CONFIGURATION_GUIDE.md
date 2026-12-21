@@ -1,6 +1,6 @@
 # WFAPP - SIEM Configuration Guide
 
-WFAPP streams parsed forensic artifacts and timelines to **Wazuh Indexer** or **Elasticsearch** using **Vector** (`wapp_vector`, configured in [dependencies/vector/vector.yaml](../../dependencies/vector/vector.yaml)).
+WFAPP streams parsed forensic artifacts and timelines to **Wazuh Indexer** or **Elasticsearch** using **Vector** (`wapp_vector`, enabled when `"vector"` is included in `COMPOSE_PROFILES`, configured in [dependencies/vector/vector.yaml](../../dependencies/vector/vector.yaml)).
 
 ---
 

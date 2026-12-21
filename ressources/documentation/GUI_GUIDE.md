@@ -27,7 +27,7 @@ The top navigation bar gives quick access to all portal sections:
 
 ## 3. Dashboard: Upload & Parser Configuration
 
-The Dashboard is split into two balanced areas: **Collection Submission** on the left and **Running Tasks** on the right. Use the top platform switcher to toggle between **Windows (DFIR-ORC / KAPE)** and **Linux (UAC)**.
+The Dashboard is split into two balanced areas: **Collection Submission** on the left and **Running Tasks** on the right. Use the top platform switcher to toggle between **Windows (DFIR-ORC / KAPE)**, **Linux (UAC)**, and **DFIR AI Analyst**.
 
 ### A. Windows (DFIR-ORC / KAPE) Tab
 - **Case Metadata**:
@@ -40,7 +40,7 @@ The Dashboard is split into two balanced areas: **Collection Submission** on the
   1. **Pre-processing (Optional)**: *Reconstruct Windows Folder Tree* (`restore`), *Rename ORC Files via GetThis* (`rename_from_orc`).
   2. **DFIR-Ogre Parsers**: `ogre_evtx`, `ogre_hive`, `ogre_mft`, `ogre_disk`, `ogre_process`, `ogre_lnk`, `ogre_prefetch`, `ogre_srum`, `ogre_webhistory`, `ogre_systeminfo`.
   3. **Complementary Parsers**: `process`, `network`, `system_info`, `scripts`, `forensic_extras`.
-  4. **Post-processing**: *Full Timeline (DFIR-Ogre)* (`ogre_timeline`, ORC-only), *Unified Small Timeline (CSV)* (`create_timeline`), *CSV Deduplication* (`clean_duplicates`).
+  4. **Post-processing**: *Full Timeline (DFIR-Ogre)* (`ogre_timeline`, ORC-only), *Unified Small Timeline (CSV)* (`create_timeline`), *CSV Deduplication* (`clean_duplicates`), *AI-Optimized Export (parsed_for_ia)* (`ai_export`).
   5. **SIEM Exports**: *Ship to Wazuh (Vector)* (`wazuh`), *Ship to Elasticsearch (Vector)* (`elk`).
 - **Custom DFIR-Ogre YAML (Optional)**: Drop a `.yaml` / `.yml` file (validated client-side before upload) to override the default Ogre mapping configuration.
 
@@ -48,7 +48,13 @@ The Dashboard is split into two balanced areas: **Collection Submission** on the
 - **Auto-Detected Machine Name**: Dropping a UAC archive named `uac-<hostname>-...` automatically fills **Machine Name** if empty.
 - **Modules & Post-processing** (with `ⓘ` hover tooltips):
   1. **UAC Artifact Parsers**: `bodyfile`, `uac_systeminfo`, `uac_process`, `uac_network`, `uac_history`, `uac_logs`, `uac_journald` (optional), `uac_persistence`, `uac_packages`.
-  2. **Timeline & SIEM**: *Unified UAC Timeline (CSV)* (`uac_timeline`) and *Ship Timeline to SIEM* (`siem_timeline`, exports `*.timeline.csv` for Vector). `live_response/` is always copied automatically to `parsed/live_response/`.
+  2. **Timeline, AI & SIEM**: *Unified UAC Timeline (CSV)* (`uac_timeline`), *AI-Optimized Export (parsed_for_ia)* (`uac_ai_export`), and *Ship Timeline to SIEM* (`siem_timeline`, exports `*.timeline.csv` for Vector). `live_response/` is always copied automatically to `parsed/live_response/`.
+
+### C. DFIR AI Multi-Agent Analyst Tab
+- Requires `LLM_BASE_URL` and `LLM_MODEL` in `.env` and an active AI worker (`wapp_ai` via `COMPOSE_PROFILES="ai"` or a remote standalone `ai_worker`).
+- **Case & Machine Selector**: Lists all parsed machines under `work/` (marked with `✓` when an AI report already exists).
+- **Interactive DFIR Chat**: Multi-turn chat backed by DuckDB tools over `parsed_for_ia/` / `parsed_for_human/`, showing which tools were invoked per answer.
+- **Full Multi-Agent Report**: Launches the 3-stage specialist pipeline with an optional analyst hypothesis and lets you download `dfir_ai_report.md`.
 
 ---
 

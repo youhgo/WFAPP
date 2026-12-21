@@ -129,6 +129,7 @@ services:
       - shared_sec_net
 
   wapp_vector:
+    profiles: ["vector"]
     image: timberio/vector:latest-alpine
     container_name: wapp_vector
     restart: always

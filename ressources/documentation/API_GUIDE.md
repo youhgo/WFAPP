@@ -85,6 +85,7 @@ curl -k -X POST https://wapp.localhost/api/parse/parse_ogre \
       "ogre_timeline": 1,
       "create_timeline": 1,
       "clean_duplicates": 1,
+      "ai_export": 1,
       "wazuh": 1
     },
     "artefact_config": {
@@ -114,6 +115,7 @@ curl -k -X POST https://wapp.localhost/api/parse/parse_uac \
       "uac_persistence": 1,
       "uac_packages": 0,
       "uac_timeline": 1,
+      "uac_ai_export": 1,
       "siem_timeline": 1
     }
   }'
@@ -182,3 +184,17 @@ curl -k -X POST -H "X-API-Key: YOUR_API_KEY" https://wapp.localhost/api/stop_tas
   - `POST /api/register` — Create a user account (`{"username": "...", "password": "..."}`)
   - `PUT /api/users/<user_id>` — Update username, password, `is_admin`, or API key
   - `DELETE /api/users/<user_id>` — Delete a user account
+
+---
+
+## 7. DFIR AI Multi-Agent Endpoints
+
+Requires `LLM_BASE_URL` and `LLM_MODEL` configured in `.env` plus an active AI worker (`wapp_ai` or standalone `ai_worker` on `queue="ai"`).
+
+| Endpoint | Method | Description |
+| :--- | :--- | :--- |
+| `/api/ai/cases` | `GET` | List parsed cases/machines (`hasReport`, `hasAiPack`) and `llm_configured` status |
+| `/api/ai/analyze` | `POST` | Queue 3-stage multi-agent investigation (`caseName`, `machineFolder`, optional `analystPrompt`) |
+| `/api/ai/report` | `GET` | Poll by `taskId` or fetch existing `dfir_ai_report.md` (`caseName` + `machineFolder`) |
+| `/api/ai/chat` | `POST` | Queue an interactive DFIR chat turn (`caseName`, `machineFolder`, `message`, `history`) |
+| `/api/ai/chat` | `GET` | Poll chat result by `taskId` (`reply`, `tools_used`) |

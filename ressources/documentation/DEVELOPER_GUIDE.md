@@ -12,14 +12,17 @@ WFAPP is built on an extensible plugin architecture. Both **Windows (`APPEngine/
 - `modules/standalone/`: Complementary parsers for raw text/CSV artifacts (`process`, `network`, `system_info`, `scripts`).
 - `parsers/ogre/` & `parsers/standalone/`: Streaming (`yield`) parsers returning `(artifact_type, record)` tuples.
 - `parsers/elk_parsers/`: ECS normalizers registered via `@register_elk_processor("<category>")` for Vector SIEM export (`WazuhPostProcessor` / `ElkPostProcessor`).
-- `postprocessors/common/`: `CreateTimelinePostProcessor` (`small_timeline.csv`), `CleanDuplicatesPostProcessor`.
+- `postprocessors/common/`: `CreateTimelinePostProcessor` (`small_timeline.csv`), `CleanDuplicatesPostProcessor`, `AiExportPostProcessor` (`parsed_for_ia/`).
 - `postprocessors/ogre/`: `OgreTimelinePostProcessor` (`dfir-ogre timeline`, ORC-only).
 - `postprocessors/siem/`: `WazuhPostProcessor`, `ElkPostProcessor`.
 
 ### Linux Engine (`APPEngine/LAPP_MODULE/`)
 - `modules/`: UAC pipelines (`bodyfile`, `uac_systeminfo`, `uac_process`, `uac_network`, `uac_history`, `uac_logs`, `uac_persistence`, `uac_packages`).
 - `parsers/`: Streaming parsers for UAC outputs.
-- `postprocessors/`: `UacTimelineBuilder` (copies `live_response/`, builds unified timeline CSV, and exports `*.timeline.csv` for SIEM).
+- `postprocessors/`: `UacTimelineBuilder` (copies `live_response/`, builds unified timeline CSV, and exports `*.timeline.csv` for SIEM), plus `APPEngine/ai_export.py` integration (`uac_ai_export`).
+
+### AI Analysis Engine (`AIEngine/`)
+- Runs independently of `APPEngine` (either via Celery worker `tasks.py` on `queue="ai"` or standalone via `server.py` / `cli.py` / `mcp_server.py`). See [AIEngine/README.md](../../AIEngine/README.md).
 
 ---
 

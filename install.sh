@@ -115,6 +115,14 @@ BULK_HOST_PATH=$(realpath -m "$BULK_HOST_PATH" 2>/dev/null || echo "$BULK_HOST_P
 read -p "Enter number of parallel workers (Default: 1): " WORKER_COUNT_INPUT
 WORKER_COUNT=${WORKER_COUNT_INPUT:-1}
 
+read -p "Install/enable Vector SIEM shipper (wapp_vector)? Choose 'n' if not using Wazuh/ELK (Y/n): " -n 1 -r INSTALL_VECTOR_REPLY
+echo ""
+if [[ $INSTALL_VECTOR_REPLY =~ ^[Nn]$ ]]; then
+    ENABLE_VECTOR=false
+else
+    ENABLE_VECTOR=true
+fi
+
 read -p "Install/enable embedded DFIR AI Engine container (wapp_ai)? Choose 'n' if externalized on another machine (Y/n): " -n 1 -r INSTALL_AI_REPLY
 echo ""
 if [[ $INSTALL_AI_REPLY =~ ^[Nn]$ ]]; then
@@ -146,9 +154,28 @@ update_env "BULK_SCAN_INTERVAL" "15"
 update_env "BULK_STABILITY_TIME" "5"
 update_env "BULK_DEFAULT_CASE" "\"Auto_Bulk\""
 update_env "WORKER_COUNT" "$WORKER_COUNT"
+ACTIVE_PROFILES=()
+if [ "$ENABLE_VECTOR" = true ]; then
+    ACTIVE_PROFILES+=("vector")
+    read -p "Configure Wazuh Indexer endpoint for Vector now? (y/N): " -n 1 -r CONFIG_WAZUH_REPLY
+    echo ""
+    if [[ $CONFIG_WAZUH_REPLY =~ ^[Yy]$ ]]; then
+        read -p "  WAZUH_HOST (default: https://wazuh.indexer): " WAZUH_HOST_INPUT
+        read -p "  WAZUH_PORT (default: 9200): " WAZUH_PORT_INPUT
+        read -p "  WAZUH_USER (default: admin): " WAZUH_USER_INPUT
+        read -s -p "  WAZUH_PASSWD (leave blank to keep existing): " WAZUH_PASS_INPUT
+        echo ""
+        [ -n "$WAZUH_HOST_INPUT" ] && update_env "WAZUH_HOST" "\"$WAZUH_HOST_INPUT\""
+        [ -n "$WAZUH_PORT_INPUT" ] && update_env "WAZUH_PORT" "$WAZUH_PORT_INPUT"
+        [ -n "$WAZUH_USER_INPUT" ] && update_env "WAZUH_USER" "\"$WAZUH_USER_INPUT\""
+        [ -n "$WAZUH_PASS_INPUT" ] && update_env "WAZUH_PASSWD" "\"$WAZUH_PASS_INPUT\""
+    fi
+else
+    echo -e "${YELLOW}[i] Skipping wapp_vector SIEM shipper. You can enable it later by adding 'vector' to COMPOSE_PROFILES in .env.${NC}"
+fi
+
 if [ "$ENABLE_AI_ENGINE" = true ]; then
-    update_env "COMPOSE_PROFILES" "\"ai\""
-    export COMPOSE_PROFILES="ai"
+    ACTIVE_PROFILES+=("ai")
     read -p "Configure LLM endpoint for AI Engine now? (y/N): " -n 1 -r CONFIG_LLM_REPLY
     echo ""
     if [[ $CONFIG_LLM_REPLY =~ ^[Yy]$ ]]; then
@@ -163,10 +190,12 @@ if [ "$ENABLE_AI_ENGINE" = true ]; then
         [ -n "$LLM_KEY_INPUT" ] && update_env "LLM_API_KEY" "\"$LLM_KEY_INPUT\""
     fi
 else
-    update_env "COMPOSE_PROFILES" "\"\""
-    export COMPOSE_PROFILES=""
-    echo -e "${YELLOW}[i] Skipping local wapp_ai container (AIEngine externalized/disabled). You can enable it later via COMPOSE_PROFILES=ai in .env.${NC}"
+    echo -e "${YELLOW}[i] Skipping local wapp_ai container (AIEngine externalized/disabled). You can enable it later by adding 'ai' to COMPOSE_PROFILES in .env.${NC}"
 fi
+
+PROFILES_CSV=$(IFS=','; echo "${ACTIVE_PROFILES[*]}")
+update_env "COMPOSE_PROFILES" "\"$PROFILES_CSV\""
+export COMPOSE_PROFILES="$PROFILES_CSV"
 update_env "UID" "$TARGET_UID"
 update_env "GID" "$TARGET_GID"
 
@@ -228,10 +257,15 @@ echo -e "  Password: ${YELLOW}${ADMIN_PASS}${NC}"
 echo -e "API Endpoint: ${YELLOW}https://${WAPP_HOST}/api/${NC}"
 echo -e "Your results will be saved in: ${YELLOW}${SHARED_PATH}${NC}"
 echo -e "Bulk ingest drop folder:     ${YELLOW}${BULK_HOST_PATH}${NC}"
+if [ "$ENABLE_VECTOR" = true ]; then
+    echo -e "Vector SIEM Shipper:         ${GREEN}Enabled (wapp_vector)${NC}"
+else
+    echo -e "Vector SIEM Shipper:         ${YELLOW}Disabled${NC}"
+fi
 if [ "$ENABLE_AI_ENGINE" = true ]; then
     echo -e "Embedded AI Engine:          ${GREEN}Enabled (wapp_ai)${NC}"
 else
-    echo -e "Embedded AI Engine:          ${YELLOW}Disabled / Externalized (COMPOSE_PROFILES=\"\")${NC}"
+    echo -e "Embedded AI Engine:          ${YELLOW}Disabled / Externalized${NC}"
 fi
 echo ""
 echo -e "${CYAN}Management CLI available:${NC}"

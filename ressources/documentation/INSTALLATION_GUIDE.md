@@ -52,7 +52,7 @@ cd WFAPP
 ```bash
 sudo ./install.sh
 ```
-The installer verifies Docker, sets up folder permissions (`depot/`, `work/`, `bulk_ingest/`), generates `.env` interactively, creates `shared_sec_net`, and launches the stack.
+The installer verifies Docker, sets up folder permissions (`depot/`, `work/`, `bulk_ingest/`), generates `.env` interactively (including optional choices to enable/configure `wapp_vector` and `wapp_ai`), creates `shared_sec_net`, and launches the selected services.
 
 ### Option B: Manual Setup
 1. Copy the environment template:
@@ -65,7 +65,9 @@ The installer verifies Docker, sets up folder permissions (`depot/`, `work/`, `b
    - `BULK_HOST_PATH`: Host path for hot-folder bulk ingestion (`bulk_ingest/`).
    - `WAPP_ADMIN_USER` / `WAPP_ADMIN_PASSWORD`: Initial Web UI administrator credentials (if omitted, a random password is generated and printed in `wapp_api` logs on first startup).
    - `WORKER_COUNT` / `WORKER_MEMORY_LIMIT`: Worker concurrency and memory limits (default `8g`).
+   - `COMPOSE_PROFILES`: Optional comma-separated profiles (`"vector"`, `"ai"`, `"vector,ai"`, or `""` for core parsing only).
    - `WAZUH_*` / `ELK_*`: Optional SIEM indexer endpoints and credentials for `wapp_vector`.
+   - `LLM_BASE_URL` / `LLM_MODEL` / `LLM_FAST_MODEL` / `LLM_API_KEY`: Optional OpenAI-compatible LLM settings for `AIEngine` (WFAPP starts normally even if left empty).
 3. Create the shared external Docker network (used for SIEM connectivity):
    ```bash
    docker network create shared_sec_net
@@ -77,11 +79,17 @@ WAPP_API_HOST=wapp.localhost
 SHARED_FOLDER_PATH=/home/user/Documents/shared_results
 WORKER_COUNT=1
 WORKER_MEMORY_LIMIT=8g
+COMPOSE_PROFILES="vector,ai"
 
 WAZUH_HOST="https://wazuh.indexer"
 WAZUH_PORT=9200
 WAZUH_USER="admin"
 WAZUH_PASSWD="SecretPassword"
+
+LLM_BASE_URL="http://host.docker.internal:11434/v1"
+LLM_API_KEY="ollama"
+LLM_MODEL="qwen2.5:32b"
+LLM_FAST_MODEL="qwen2.5:14b"
 ```
 
 ---
@@ -93,14 +101,15 @@ From the repository root:
 docker compose up --build -d
 ```
 
-This starts the full stack:
+This starts the core stack plus any optional profiles enabled in `COMPOSE_PROFILES`:
 - **`wapp_traefik`**: Reverse proxy (HTTPS on port `443`).
 - **`wapp_frontend`**: Vue 3 Web UI (Nginx).
 - **`wapp_api`**: Flask REST API (Python 3.12).
 - **`wapp_worker`**: Celery worker(s) running **DFIR-Ogre**, Windows standalone triage parsers, and Linux **UAC** parsers (Python 3.12).
 - **`wapp_watcher`**: Hot-folder watcher (`bulk_ingest.py --watch`) for automated bulk ingestion.
-- **`wapp_vector`**: Vector log shipper streaming `siemIngestion/*.jsonl` and `timeline/*.timeline.csv` to Wazuh/Elasticsearch.
 - **`wapp_redis`**: Celery message broker and result backend.
+- **`wapp_vector`** *(optional — profile `vector`)*: Vector log shipper streaming `siemIngestion/*.jsonl` and `timeline/*.timeline.csv` to Wazuh/Elasticsearch.
+- **`wapp_ai`** *(optional — profile `ai`)*: Embedded DFIR AI Engine Celery worker (`queue="ai"`). Leave disabled when running [AIEngine standalone](../../AIEngine/README.md) on a separate GPU server.
 
 ### Verify Installation
 ```bash
