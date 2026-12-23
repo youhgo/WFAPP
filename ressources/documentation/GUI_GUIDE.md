@@ -27,6 +27,10 @@ The top navigation bar gives quick access to all portal sections:
 
 ## 3. Dashboard: Upload & Parser Configuration
 
+<p align="center">
+  <img src="../images/mainGui.png" width="850" alt="WFAPP Dashboard">
+</p>
+
 The Dashboard is split into two balanced areas: **Collection Submission** on the left and **Running Tasks** on the right. Use the top platform switcher to toggle between **Windows (DFIR-ORC / KAPE)**, **Linux (UAC)**, and **DFIR AI Analyst**.
 
 ### A. Windows (DFIR-ORC / KAPE) Tab
@@ -60,13 +64,25 @@ The Dashboard is split into two balanced areas: **Collection Submission** on the
 
 ## 4. Running Tasks & Live Logs
 
+<p align="center">
+  <img src="../images/tasks_status.png" width="850" alt="Running Tasks Status">
+</p>
+
 - Displays active and queued Celery jobs with real-time progress bars parsed from worker output.
 - **Logs**: Opens the **Live Logs** modal streaming `<task_id>_running.log` with an **Auto-scroll** toggle.
 - **Delete**: Terminates an active/stuck task immediately (`SIGKILL`).
 
+<p align="center">
+  <img src="../images/log_viewer.png" width="750" alt="Live Logs Modal">
+</p>
+
 ---
 
 ## 5. Collectors (ORC / UAC)
+
+<p align="center">
+  <img src="../images/download_orcx.png" width="850" alt="Collectors Download Page">
+</p>
 
 Provides direct download buttons (with live file sizes) for:
 - **DFIR-ORC Classic (`DFIR-Orc.exe`)**
@@ -79,6 +95,10 @@ Also includes tabs for PowerShell/CMD commands, Bulk Ingestion (`bulk_ingest/`),
 ---
 
 ## 6. Users, API Keys & API Docs
+
+<p align="center">
+  <img src="../images/user_management.png" width="850" alt="Users and API Keys Management">
+</p>
 
 - **Users & API Keys (`/users`)**:
   - View your role and reveal/copy/regenerate/revoke your personal API key, with a ready-to-use `cURL` snippet.

@@ -127,6 +127,35 @@ Expected response:
 }
 ```
 
+---
+
+## Accessing the Web GUI
+
+Once the containers are running, open the portal in your browser using the hostname configured in `WAPP_API_HOST`:
+
+```text
+https://<WAPP_API_HOST>    # Default: https://wapp.localhost
+```
+
+- **Host Resolution (`WAPP_API_HOST`)**: Traefik routes requests based on the `Host` header (`WAPP_API_HOST`).
+  - **Local machine**: `https://wapp.localhost` resolves to `127.0.0.1` automatically on most modern browsers/OSes.
+  - **Remote / LAN access or custom hostname**: Either add `<SERVER_IP> <WAPP_API_HOST>` to your workstation's hosts file (`/etc/hosts` on Linux/macOS or `C:\Windows\System32\drivers\etc\hosts` on Windows), or set `WAPP_API_HOST=<SERVER_IP>` in `.env` and run `docker compose up -d`.
+- **Self-Signed TLS Certificate**: Traefik serves HTTPS on port `443` using the bundled local certificate (`dependencies/traefik/certs/local-cert.pem`). Accept the browser's self-signed certificate warning on first connection (or replace `dependencies/traefik/certs/` with your own internal certificate).
+- **Admin Login Credentials**:
+  - If you used `sudo ./install.sh`, your `WAPP_ADMIN_USER` and `WAPP_ADMIN_PASSWORD` are displayed at the end of the installation and saved in `.env`.
+  - If you deployed manually and left `WAPP_ADMIN_PASSWORD` empty, `wapp_api` auto-generates a password on first boot and prints it in its logs:
+    ```bash
+    ./wfapp.sh logs wapp_api
+    ```
+  - You can create or reset an administrator account anytime via:
+    ```bash
+    ./wfapp.sh create-admin
+    ```
+
+For a walkthrough of the dashboard, parser toggles, collectors, and AI analyst views, see [GUI_GUIDE.md](GUI_GUIDE.md).
+
+---
+
 ### Scaling Workers
 ```bash
 docker compose up -d --scale wapp_worker=3
