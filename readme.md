@@ -36,19 +36,36 @@ flowchart LR
 
 ## Table of Contents
 
+- [Table of Contents](#table-of-contents)
+- [Documentation](#documentation)
 - [Quick Start (Just Run the Installer)](#quick-start-just-run-the-installer)
 - [Visual Demo: What You Get Out of the Box](#visual-demo-what-you-get-out-of-the-box)
   - [1. Unified DFIR Web Portal](#1-unified-dfir-web-portal)
   - [2. Clean, Structured Results Per Machine](#2-clean-structured-results-per-machine)
-  - [3. Instant CLI Triage (`ripgrep` & Unified Timelines)](#3-instant-cli-triage-ripgrep--unified-timelines)
+  - [3. Instant CLI Triage (`ripgrep` \& Unified Timelines)](#3-instant-cli-triage-ripgrep--unified-timelines)
   - [4. Automated Multi-Agent AI Investigation (`AIEngine`)](#4-automated-multi-agent-ai-investigation-aiengine)
   - [5. Ready-to-Explore SIEM Dashboards (`Wazuh` / `ELK` via Vector)](#5-ready-to-explore-siem-dashboards-wazuh--elk-via-vector)
 - [3 Effortless Ways to Feed Archives](#3-effortless-ways-to-feed-archives)
-- [Supported Platforms & Artifacts](#supported-platforms--artifacts)
+- [Supported Platforms \& Artifacts](#supported-platforms--artifacts)
 - [Management CLI (`./wfapp.sh`)](#management-cli-wfappsh)
 - [Architecture Overview](#architecture-overview)
-- [Documentation](#documentation)
 - [Core Open-Source Tools](#core-open-source-tools)
+
+
+---
+
+## Documentation
+
+- [Installation Guide](ressources/documentation/INSTALLATION_GUIDE.md) — System requirements, offline setup, `.env` reference
+- [Web GUI Guide](ressources/documentation/GUI_GUIDE.md) — Walkthrough of Windows, Linux, AI Analyst & Collector views
+- [Results Architecture Guide](ressources/documentation/RESULTS_GUIDE.md) — Complete output layout & `ripgrep` triage examples
+- [DFIR AI Engine Guide](AIEngine/README.md) — Integrated & standalone deployment, MCP, OpenAI `/v1`, CLI
+- [SIEM Configuration Guide](ressources/documentation/SIEM_CONFIGURATION_GUIDE.md) — Vector, Wazuh Indexer & Elasticsearch setup
+- [DFIR-ORC Configuration Guide](ressources/documentation/ORC_CONFIGURATION_GUIDE.md) — Customizing `DFIR-Orc.exe` profiles
+- [API Guide](ressources/documentation/API_GUIDE.md) — REST endpoints, authentication, and cURL automation
+- [Developer & Plugin Guide](ressources/documentation/DEVELOPER_GUIDE.md) — Adding custom preprocessors, parsers, and postprocessors
+
+
 
 ---
 
@@ -280,18 +297,6 @@ AIEngine/                           # Optional & standalone-capable Multi-Agent 
 
 </details>
 
----
-
-## Documentation
-
-- [Installation Guide](ressources/documentation/INSTALLATION_GUIDE.md) — System requirements, offline setup, `.env` reference
-- [Web GUI Guide](ressources/documentation/GUI_GUIDE.md) — Walkthrough of Windows, Linux, AI Analyst & Collector views
-- [Results Architecture Guide](ressources/documentation/RESULTS_GUIDE.md) — Complete output layout & `ripgrep` triage examples
-- [DFIR AI Engine Guide](AIEngine/README.md) — Integrated & standalone deployment, MCP, OpenAI `/v1`, CLI
-- [SIEM Configuration Guide](ressources/documentation/SIEM_CONFIGURATION_GUIDE.md) — Vector, Wazuh Indexer & Elasticsearch setup
-- [DFIR-ORC Configuration Guide](ressources/documentation/ORC_CONFIGURATION_GUIDE.md) — Customizing `DFIR-Orc.exe` profiles
-- [API Guide](ressources/documentation/API_GUIDE.md) — REST endpoints, authentication, and cURL automation
-- [Developer & Plugin Guide](ressources/documentation/DEVELOPER_GUIDE.md) — Adding custom preprocessors, parsers, and postprocessors
 
 ---
 
