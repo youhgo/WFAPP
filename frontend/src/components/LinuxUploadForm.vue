@@ -163,7 +163,7 @@
       <button type="submit" class="btn btn-primary btn-block btn-lg" :disabled="isUploading || !selectedFile">
         <span v-if="!isUploading">Upload &amp; Start UAC Analysis</span>
         <span v-else class="d-flex flex-col align-center w-full">
-          <span class="mb-1 text-sm font-bold">Uploading... {{ uploadProgress }}%</span>
+          <span class="mb-1 text-sm font-bold">{{ uploadLabel || `Uploading... ${uploadProgress}%` }}</span>
           <div class="progress-bar-container">
             <div class="progress-bar-fill" :style="{ width: uploadProgress + '%' }"></div>
           </div>
@@ -196,6 +196,7 @@
 
 <script setup>
 import { ref, reactive, onMounted, watch } from 'vue'
+import { uploadArchiveInChunks } from '../utils/chunkedUpload'
 
 const emit = defineEmits(['upload-success'])
 
@@ -207,6 +208,7 @@ const selectedFile = ref(null)
 const isDraggingFile = ref(false)
 const isUploading = ref(false)
 const uploadProgress = ref(0)
+const uploadLabel = ref('')
 const statusMsg = ref('')
 const statusType = ref('info')
 
@@ -410,9 +412,10 @@ const handleUpload = async () => {
   if (!selectedFile.value) return
 
   isUploading.value = true
-  statusMsg.value = 'Uploading UAC archive...'
+  statusMsg.value = 'Uploading UAC archive in chunks...'
   statusType.value = 'info'
   uploadProgress.value = 0
+  uploadLabel.value = 'Preparing upload...'
 
   const parserConfig = {}
   for (const [key, val] of Object.entries(selectedModules)) {
@@ -432,50 +435,37 @@ const handleUpload = async () => {
     jsonData.artefact_config = artefactConfig
   }
 
-  const formData = new FormData()
-  formData.append('file', selectedFile.value)
-  formData.append('json', JSON.stringify(jsonData))
-
   try {
-    const xhr = new XMLHttpRequest()
-    xhr.upload.addEventListener('progress', (event) => {
-      if (event.lengthComputable) {
-        uploadProgress.value = Math.round((event.loaded * 100) / event.total)
+    await uploadArchiveInChunks({
+      file: selectedFile.value,
+      mode: 'uac',
+      jsonData,
+      onProgress: ({ percent, label }) => {
+        uploadProgress.value = percent
+        uploadLabel.value = label
+        statusMsg.value = label
       }
     })
-    xhr.addEventListener('load', () => {
-      isUploading.value = false
-      if (xhr.status >= 200 && xhr.status < 300) {
-        statusMsg.value = 'UAC analysis task successfully submitted!'
-        statusType.value = 'success'
-        emit('upload-success')
-        setTimeout(() => {
-          caseName.value = ''
-          machineName.value = ''
-          archivePassword.value = ''
-          selectedFile.value = null
-          statusMsg.value = ''
-        }, 3000)
-      } else if (xhr.status === 401) {
-        window.location.href = '/login_page'
-      } else {
-        let errText = `Upload failed (${xhr.status})`
-        try {
-          errText = JSON.parse(xhr.responseText).error || errText
-        } catch {}
-        statusMsg.value = errText
-        statusType.value = 'error'
-      }
-    })
-    xhr.addEventListener('error', () => {
-      isUploading.value = false
-      statusMsg.value = 'Network error during upload.'
-      statusType.value = 'error'
-    })
-    xhr.open('POST', '/api/parse/parse_uac')
-    xhr.send(formData)
+
+    isUploading.value = false
+    uploadLabel.value = ''
+    statusMsg.value = 'UAC analysis task successfully submitted!'
+    statusType.value = 'success'
+    emit('upload-success')
+    setTimeout(() => {
+      caseName.value = ''
+      machineName.value = ''
+      archivePassword.value = ''
+      selectedFile.value = null
+      statusMsg.value = ''
+    }, 3000)
   } catch (err) {
     isUploading.value = false
+    uploadLabel.value = ''
+    if (err.status === 401) {
+      window.location.href = '/login_page'
+      return
+    }
     statusMsg.value = err.message
     statusType.value = 'error'
   }

@@ -1,4 +1,5 @@
 import os
+import tempfile
 from flask import Flask
 from extensions import db, login_manager
 
@@ -8,6 +9,16 @@ def create_app():
     app.config['SECRET_KEY'] = os.environ.get('SECRET_KEY', os.urandom(24))
     app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:////python-docker/db/users.db'
     app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
+    app.config['MAX_CONTENT_LENGTH'] = None
+
+    # Keep large temporary upload buffers off the container overlay filesystem when depot exists
+    depot_tmp = "/python-docker/shared_files/depot/.tmp"
+    if os.path.isdir("/python-docker/shared_files/depot"):
+        try:
+            os.makedirs(depot_tmp, exist_ok=True)
+            tempfile.tempdir = depot_tmp
+        except OSError:
+            pass
 
     db.init_app(app)
     login_manager.init_app(app)
@@ -77,7 +88,7 @@ def create_app():
 
 if __name__ == "__main__":
     app = create_app()
-    app.run(host="0.0.0.0", port=8880)
+    app.run(host="0.0.0.0", port=8880, threaded=True)
 
     # curl -X POST https://WFAPP.localhost/api/parse/parse_archive \
     # -F upload=/home/hro/Documents/working_zone/archive_orc/DFIR-ORC_WorkStation_DESKTOP-9I162HO1.7z \
