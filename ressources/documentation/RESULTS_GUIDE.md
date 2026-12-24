@@ -41,6 +41,7 @@ All uploaded archives and parsed outputs live in `SHARED_FOLDER_PATH` (configure
 │   ├── extracted_raw/          # Decompressed artifacts organized by archive subfolder (raw .7z/.zip removed; artifacts preserved)
 │   └── restaured/              # Virtual directory tree (only when "Reconstruct Windows Folder Tree" / restore is enabled)
 └── parsed/
+    ├── TextLogs/               # Direct copy of extracted TextLogs/ folder (DFIR-ORC, when present)
     ├── ogre_results/           # Raw DFIR-Ogre outputs (JSONL per artifact category, raw_data/, ogre_exec_logs/)
     ├── parsed_for_human/       # Clean pipe-delimited CSVs for rapid CLI/spreadsheet triage + small_timeline.csv
     ├── parsed_for_ia/          # AI-optimized bundle (artifacts/*.jsonl, high_signal_timeline.jsonl, host_summary.json, schema_catalog.json)

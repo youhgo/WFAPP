@@ -1,5 +1,6 @@
 #!/usr/bin/python3
 import argparse
+import shutil
 from datetime import datetime, timedelta
 import time
 
@@ -39,12 +40,34 @@ class WindowsForensicArtefactParser:
 
 
 
+    def _copy_text_logs(self):
+        """Copy extracted TextLogs directory (if present) into parsed/TextLogs."""
+        extracted_root = self.ctx.extracted_dir
+        if not extracted_root.exists():
+            return
+        dest_dir = self.ctx.parsed_dir / "TextLogs"
+        found = False
+        for candidate in extracted_root.rglob("*"):
+            if candidate.is_dir() and candidate.name.lower() == "textlogs":
+                shutil.copytree(candidate, dest_dir, dirs_exist_ok=True)
+                found = True
+                self.logger.info(
+                    f"[WAPP][COPY] Dossier {candidate.name} copié vers {dest_dir}",
+                    header="INFO",
+                    indentation=1,
+                )
+        if not found:
+            self.logger.info("[WAPP][COPY] Aucun dossier TextLogs trouvé.", header="INFO", indentation=1)
+
     def do(self):
         """Le Chef d'Orchestre principal."""
         
         # 1. Exécution des plugins de Pré-Traitement (Extraction, Restauration, Renommage, etc.)
         pre_dispatcher = PreProcessorDispatcher(self.ctx)
         pre_dispatcher.run()
+
+        # Copie brute de TextLogs/ vers parsed/TextLogs/ avant les éventuels renommages
+        self._copy_text_logs()
 
         # 2. Lancement du Dispatcher (Inventaire et parsing dynamique O(N))
         dispatcher = ArtefactDispatcher(self.ctx)
