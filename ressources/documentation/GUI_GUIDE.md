@@ -50,6 +50,7 @@ The Dashboard is split into two balanced areas: **Collection Submission** on the
 
 ### B. Linux (UAC) Tab
 - **Auto-Detected Machine Name**: Dropping a UAC archive named `uac-<hostname>-...` automatically fills **Machine Name** if empty.
+- **Archive Password (optional)**: Optional decryption password for password-protected `.zip` or `.7z` UAC archives.
 - **Modules & Post-processing** (with `ⓘ` hover tooltips):
   1. **UAC Artifact Parsers**: `bodyfile`, `uac_systeminfo`, `uac_process`, `uac_network`, `uac_history`, `uac_logs`, `uac_journald` (optional), `uac_persistence`, `uac_packages`.
   2. **Timeline, AI & SIEM**: *Unified UAC Timeline (CSV)* (`uac_timeline`), *AI-Optimized Export (parsed_for_ia)* (`uac_ai_export`), and *Ship Timeline to SIEM* (`siem_timeline`, exports `*.timeline.csv` for Vector). `live_response/` is always copied automatically to `parsed/live_response/`.

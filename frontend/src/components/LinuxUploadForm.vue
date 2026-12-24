@@ -29,8 +29,18 @@
         <div class="form-group flex-1">
           <label class="field-label">Collection Type</label>
           <select v-model="archiveType" class="input-field">
-            <option value="UAC">UAC (.tar.gz / .zip)</option>
+            <option value="UAC">UAC (.tar.gz / .zip / .7z)</option>
           </select>
+        </div>
+
+        <div class="form-group flex-1">
+          <label class="field-label">Archive Password <span class="label-opt">(optional)</span></label>
+          <input
+            v-model="archivePassword"
+            type="password"
+            class="input-field"
+            placeholder="Password if encrypted"
+          />
         </div>
       </div>
 
@@ -135,7 +145,7 @@
         @drop.prevent="onFileDrop"
         @click="$refs.fileInput.click()"
       >
-        <input ref="fileInput" type="file" class="d-none" accept=".tar.gz,.tgz,.tar,.zip,.gz,.xz,.bz2" @change="onFileChange" />
+        <input ref="fileInput" type="file" class="d-none" accept=".tar.gz,.tgz,.tar,.zip,.7z,.gz,.xz,.bz2" @change="onFileChange" />
         <div class="drop-content text-center">
           <span class="upload-icon mb-2">🐧</span>
           <p v-if="!selectedFile" class="m-0">
@@ -145,7 +155,7 @@
             {{ selectedFile.name }}
             <span class="text-muted text-sm font-normal">({{ formatBytes(selectedFile.size) }})</span>
           </p>
-          <p class="m-0 mt-1 text-xs text-muted">Supported formats: .tar.gz, .tgz, .tar, .zip</p>
+          <p class="m-0 mt-1 text-xs text-muted">Supported formats: .tar.gz, .tgz, .tar, .zip, .7z</p>
         </div>
       </div>
 
@@ -192,6 +202,7 @@ const emit = defineEmits(['upload-success'])
 const caseName = ref('')
 const machineName = ref('')
 const archiveType = ref('UAC')
+const archivePassword = ref('')
 const selectedFile = ref(null)
 const isDraggingFile = ref(false)
 const isUploading = ref(false)
@@ -408,14 +419,22 @@ const handleUpload = async () => {
     parserConfig[key] = val ? 1 : 0
   }
 
-  const formData = new FormData()
-  formData.append('file', selectedFile.value)
-  formData.append('json', JSON.stringify({
+  const artefactConfig = {}
+  if (archivePassword.value) artefactConfig.archive_password = archivePassword.value
+
+  const jsonData = {
     caseName: caseName.value,
     machineName: machineName.value,
     archiveType: archiveType.value,
     parser_config: parserConfig
-  }))
+  }
+  if (Object.keys(artefactConfig).length > 0) {
+    jsonData.artefact_config = artefactConfig
+  }
+
+  const formData = new FormData()
+  formData.append('file', selectedFile.value)
+  formData.append('json', JSON.stringify(jsonData))
 
   try {
     const xhr = new XMLHttpRequest()
@@ -433,6 +452,7 @@ const handleUpload = async () => {
         setTimeout(() => {
           caseName.value = ''
           machineName.value = ''
+          archivePassword.value = ''
           selectedFile.value = null
           statusMsg.value = ''
         }, 3000)
@@ -519,6 +539,7 @@ onMounted(() => {
 .form-row { display: flex; gap: 1.25rem; flex-wrap: wrap; }
 .form-group { display: flex; flex-direction: column; gap: 0.45rem; min-width: 200px; }
 .field-label { font-size: 0.76rem; font-weight: 700; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.05em; }
+.label-opt { font-weight: 400; text-transform: none; opacity: 0.7; font-size: 0.72rem; }
 
 .section-header { display: flex; justify-content: space-between; align-items: flex-end; gap: 1rem; flex-wrap: wrap; margin-bottom: 1.1rem; }
 .section-title { margin: 0; font-size: 0.85rem; font-weight: 700; color: #cbd5e1; text-transform: uppercase; letter-spacing: 0.05em; }

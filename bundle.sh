@@ -21,6 +21,8 @@ cd "$SCRIPT_DIR"
 SKIP_BUILD=false
 SKIP_PULL=false
 NO_ARCHIVE=false
+INCLUDE_AI=true
+INCLUDE_VECTOR=true
 SPLIT_SIZE=""
 OUTPUT_DIR="$SCRIPT_DIR"
 DIST_NAME="wfapp_offline_dist"
@@ -37,6 +39,8 @@ show_help() {
     echo -e "  ${GREEN}-h, --help${NC}              Show this help message and exit"
     echo -e "  ${GREEN}--skip-build${NC}            Skip building local images ('docker compose build')"
     echo -e "  ${GREEN}--skip-pull${NC}             Skip pulling external images ('docker compose pull')"
+    echo -e "  ${GREEN}--no-ai${NC}                 Exclude embedded AIEngine image (wapp-ai) from bundle"
+    echo -e "  ${GREEN}--no-vector${NC}             Exclude Vector SIEM shipper image from bundle"
     echo -e "  ${GREEN}--no-archive${NC}            Do not tar the distribution; leave the folder uncompressed"
     echo -e "  ${GREEN}--split <SIZE>${NC}          Split final archive into chunks (e.g., 2000M, 2G for FAT32 USB)"
     echo -e "  ${GREEN}--output-dir <DIR>${NC}      Destination directory for output bundle (default: current dir)"
@@ -62,6 +66,14 @@ while [[ $# -gt 0 ]]; do
             ;;
         --skip-pull)
             SKIP_PULL=true
+            shift
+            ;;
+        --no-ai)
+            INCLUDE_AI=false
+            shift
+            ;;
+        --no-vector)
+            INCLUDE_VECTOR=false
             shift
             ;;
         --no-archive)
@@ -123,6 +135,13 @@ else
     exit 1
 fi
 
+# Ensure optional Compose profiles are active during build/pull/discovery
+BUNDLE_PROFILES=()
+[ "$INCLUDE_VECTOR" = true ] && BUNDLE_PROFILES+=("vector")
+[ "$INCLUDE_AI" = true ] && BUNDLE_PROFILES+=("ai")
+BUNDLE_PROFILES_CSV=$(IFS=','; echo "${BUNDLE_PROFILES[*]}")
+export COMPOSE_PROFILES="$BUNDLE_PROFILES_CSV"
+
 # Detect fast compressor (pigz) or standard gzip
 if command -v pigz &>/dev/null; then
     COMPRESS_CMD="pigz -c"
@@ -164,7 +183,9 @@ if [ "$SKIP_PULL" = true ]; then
     echo -e "\n${YELLOW}[2/6] Skipping image pull (--skip-pull specified).${NC}"
 else
     echo -e "\n${GREEN}[2/6] Pulling external Docker images...${NC}"
-    $COMPOSE_CMD pull reverse_proxy redis wapp_vector
+    PULL_SERVICES=("reverse_proxy" "redis")
+    [ "$INCLUDE_VECTOR" = true ] && PULL_SERVICES+=("wapp_vector")
+    $COMPOSE_CMD pull "${PULL_SERVICES[@]}"
 fi
 
 # -------------------------------------------------------------
@@ -185,8 +206,9 @@ MANDATORY_IMAGES=(
     "wapp-api"
     "wapp-frontend"
     "wapp-worker"
-    "timberio/vector:latest-alpine"
 )
+[ "$INCLUDE_VECTOR" = true ] && MANDATORY_IMAGES+=("timberio/vector:latest-alpine")
+[ "$INCLUDE_AI" = true ] && MANDATORY_IMAGES+=("wapp-ai")
 
 # Merge and deduplicate
 ALL_IMAGES=($(printf "%s\n" "${DYNAMIC_IMAGES[@]}" "${MANDATORY_IMAGES[@]}" | sort -u))
@@ -271,19 +293,48 @@ if [ -d dependencies ]; then
     cp -r dependencies "$DIST_PATH/"
 fi
 
-# Copy APPEngine/WAPP_MODULE and bulk_ingest.py (excluding bytecode and pycache)
-echo -e "  -> Copying core parsing module (APPEngine/WAPP_MODULE & bulk_ingest.py)..."
+copy_clean_dir() {
+    local src="$1"
+    local dst_parent="$2"
+    shift 2
+    local extra_excludes=("$@")
+    mkdir -p "$dst_parent"
+    if command -v rsync &>/dev/null; then
+        local rsync_args=(-a --exclude='__pycache__' --exclude='*.pyc' --exclude='*.pyo')
+        for pat in "${extra_excludes[@]}"; do
+            rsync_args+=("--exclude=$pat")
+        done
+        rsync "${rsync_args[@]}" "$src" "$dst_parent/"
+    else
+        local base_name
+        base_name="$(basename "$src")"
+        cp -r "$src" "$dst_parent/"
+        find "$dst_parent/$base_name" -type d -name "__pycache__" -exec rm -rf {} + 2>/dev/null || true
+        find "$dst_parent/$base_name" -type f \( -name "*.pyc" -o -name "*.pyo" \) -delete 2>/dev/null || true
+        for pat in "${extra_excludes[@]}"; do
+            rm -rf "$dst_parent/$base_name/$pat" 2>/dev/null || true
+        done
+    fi
+}
+
+# Copy APPEngine modules and scripts mounted by docker-compose.yml (excluding bytecode)
+echo -e "  -> Copying parsing modules (APPEngine/WAPP_MODULE, LAPP_MODULE, ai_export.py, bulk_ingest.py)..."
 mkdir -p "$DIST_PATH/APPEngine"
-if [ -f APPEngine/bulk_ingest.py ]; then
-    cp APPEngine/bulk_ingest.py "$DIST_PATH/APPEngine/"
+for app_file in __init__.py tasks.py bulk_ingest.py ai_export.py; do
+    if [ -f "APPEngine/$app_file" ]; then
+        cp "APPEngine/$app_file" "$DIST_PATH/APPEngine/"
+    fi
+done
+copy_clean_dir "APPEngine/WAPP_MODULE" "$DIST_PATH/APPEngine"
+copy_clean_dir "APPEngine/LAPP_MODULE" "$DIST_PATH/APPEngine"
+
+# Copy AIEngine (mounted at /python-docker in wapp_ai when 'ai' profile is active)
+if [ -d AIEngine ]; then
+    echo -e "  -> Copying AIEngine..."
+    copy_clean_dir "AIEngine" "$DIST_PATH" ".env" "shared_files"
 fi
-if command -v rsync &>/dev/null; then
-    rsync -a --exclude='__pycache__' --exclude='*.pyc' --exclude='*.pyo' APPEngine/WAPP_MODULE "$DIST_PATH/APPEngine/"
-else
-    cp -r APPEngine/WAPP_MODULE "$DIST_PATH/APPEngine/"
-    find "$DIST_PATH/APPEngine/WAPP_MODULE" -type d -name "__pycache__" -exec rm -rf {} + 2>/dev/null || true
-    find "$DIST_PATH/APPEngine/WAPP_MODULE" -type f -name "*.pyc" -delete 2>/dev/null || true
-fi
+
+chmod -R a+rX "$DIST_PATH/APPEngine" "$DIST_PATH/AIEngine" "$DIST_PATH/dependencies" 2>/dev/null || true
 
 # Ensure api/db directory exists with placeholder
 mkdir -p "$DIST_PATH/api/db"

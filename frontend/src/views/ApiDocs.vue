@@ -251,10 +251,11 @@ const endpoints = [
     path: '/api/parse/parse_uac',
     auth: 'API Key / Session',
     summary: 'Submit a Linux / Unix UAC archive for parsing',
-    description: 'Uploads a UAC collection (.tar.gz, .tgz, .tar, .zip) and queues Linux parsing (bodyfile, systeminfo, logs, persistence, unified timeline, and Vector SIEM export).',
+    description: 'Uploads a UAC collection (.tar.gz, .tgz, .tar, .zip, .7z) and queues Linux parsing (bodyfile, systeminfo, logs, persistence, unified timeline, and Vector SIEM export).',
     params: [
-      { name: 'file', in: 'multipart/form-data', type: 'File (required)', desc: 'UAC archive (.tar.gz, .tgz, .tar, .zip).' },
-      { name: 'json', in: 'multipart/form-data', type: 'JSON string (required)', desc: 'Object containing caseName, machineName, archiveType ("UAC"), and optional parser_config (bodyfile, uac_logs, uac_persistence, uac_timeline, siem_timeline...).' }
+      { name: 'file', in: 'multipart/form-data', type: 'File (required)', desc: 'UAC archive (.tar.gz, .tgz, .tar, .zip, .7z).' },
+      { name: 'json', in: 'multipart/form-data', type: 'JSON string (required)', desc: 'Object containing caseName, machineName, archiveType ("UAC"), optional parser_config (bodyfile, uac_logs, uac_persistence, uac_timeline, siem_timeline...), and optional artefact_config.' },
+      { name: 'artefact_config.archive_password', in: 'json object', type: 'string (optional)', desc: 'Decryption password for password-protected .zip / .7z archives.' }
     ],
     example: (url, key) => `curl -k -X POST ${url}/api/parse/parse_uac \\
   -H "X-API-Key: ${key}" \\

@@ -95,7 +95,7 @@ curl -k -X POST https://wapp.localhost/api/parse/parse_ogre \
 ```
 
 ### B. Linux / Unix UAC Collections (`POST /api/parse/parse_uac`)
-Supports **UAC** archives (`.tar.gz`, `.tgz`, `.tar`, `.zip`).
+Supports **UAC** archives (`.tar.gz`, `.tgz`, `.tar`, `.zip`, `.7z`). For password-protected `.zip` or `.7z` archives, pass `artefact_config.archive_password`.
 
 ```bash
 curl -k -X POST https://wapp.localhost/api/parse/parse_uac \

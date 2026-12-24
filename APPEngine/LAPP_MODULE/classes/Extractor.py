@@ -1,12 +1,19 @@
 import os
 import shutil
 import argparse
+import subprocess
 import zipfile
 import tarfile
 import gzip
 import lzma
 import logging
 import re
+
+try:
+    import py7zr
+    PY7ZR_AVAILABLE = True
+except ImportError:
+    PY7ZR_AVAILABLE = False
 
 class ArchiveExtractor:
     """
@@ -16,16 +23,19 @@ class ArchiveExtractor:
     archive file after a successful extraction.
     """
 
-    def __init__(self, destination_root, logger):
+    def __init__(self, destination_root, logger, password=None):
         """
         Initializes the extractor.
 
         Args:
             destination_root (str): The root directory where archives will be extracted.
             logger (logging.Logger): Logger instance for tracking the process.
+            password (str, optional): Password for encrypted .zip or .7z archives.
         """
         self.logger_run = logger
         self.destination_root = destination_root
+        self.password = password if password else None
+        self.root_archive_path = None
         if not os.path.isdir(self.destination_root):
             self.logger_run.info(f"Creating destination directory: {self.destination_root}")
             os.makedirs(self.destination_root, exist_ok=True)
@@ -35,6 +45,7 @@ class ArchiveExtractor:
             '.tar.bz2': self._extract_tar,
             '.tar.xz': self._extract_tar,
             '.zip': self._extract_zip,
+            '.7z': self._extract_7z,
             '.tar': self._extract_tar,
             '.gz': self._extract_gz,
             '.xz': self._extract_xz,
@@ -86,10 +97,48 @@ class ArchiveExtractor:
 
         return self._get_unique_path(target_path)
 
+    def _extract_with_7za(self, file_path, output_path):
+        """Fallback extraction using system 7za/7z binary (supports AES ZIP and .7z)."""
+        sevenzip_bin = shutil.which("7za") or shutil.which("7z")
+        if not sevenzip_bin:
+            raise RuntimeError("Neither '7za' nor '7z' binary is installed for archive extraction.")
+        cmd = [sevenzip_bin, "x", str(file_path), f"-o{output_path}", "-y"]
+        # Always pass -p so 7za never hangs waiting for an interactive stdin prompt
+        cmd.append(f"-p{self.password}" if self.password else "-p")
+        res = subprocess.run(cmd, capture_output=True, text=True, errors="ignore")
+        if res.returncode != 0:
+            err_detail = (res.stderr or res.stdout or "").strip()
+            raise RuntimeError(f"7z extraction failed (exit {res.returncode}): {err_detail}")
+
     def _extract_zip(self, file_path, output_path):
-        """Extracts a .zip file."""
-        with zipfile.ZipFile(file_path, 'r') as zip_ref:
-            zip_ref.extractall(output_path)
+        """Extracts a .zip file (with optional password and 7za fallback for AES encryption)."""
+        try:
+            with zipfile.ZipFile(file_path, 'r') as zip_ref:
+                if self.password:
+                    zip_ref.setpassword(self.password.encode('utf-8'))
+                zip_ref.extractall(output_path)
+        except (RuntimeError, NotImplementedError) as zip_err:
+            # zipfile raises RuntimeError for bad password / encrypted files and
+            # NotImplementedError for AES-256 zip compression (method 99)
+            if shutil.which("7za") or shutil.which("7z"):
+                self.logger_run.info(f"Falling back to 7z binary for {os.path.basename(file_path)}: {zip_err}")
+                self._extract_with_7za(file_path, output_path)
+            else:
+                raise
+
+    def _extract_7z(self, file_path, output_path):
+        """Extracts a .7z file using py7zr with 7za/7z fallback."""
+        if PY7ZR_AVAILABLE:
+            try:
+                with py7zr.SevenZipFile(file_path, mode='r', password=self.password) as z:
+                    z.extractall(path=output_path)
+                return
+            except Exception as py7zr_err:
+                if shutil.which("7za") or shutil.which("7z"):
+                    self.logger_run.info(f"py7zr failed ({py7zr_err}), falling back to 7z binary...")
+                else:
+                    raise
+        self._extract_with_7za(file_path, output_path)
 
     def _extract_tar(self, file_path, output_path):
         """Extracts various .tar files (.tar, .tar.gz, .tar.bz2, etc.)."""
@@ -154,6 +203,13 @@ class ArchiveExtractor:
         except (zipfile.BadZipFile, tarfile.TarError, Exception) as e:
             self.logger_run.error(f"Failed to extract {file_path}: {e}")
             self.logger_run.error("Leaving corrupted or problematic archive in place.")
+            if os.path.isdir(output_path) and not os.listdir(output_path):
+                try:
+                    os.rmdir(output_path)
+                except OSError:
+                    pass
+            if self.root_archive_path and os.path.abspath(file_path) == os.path.abspath(self.root_archive_path):
+                raise RuntimeError(f"Failed to extract archive {os.path.basename(file_path)}: {e}") from e
 
     def run(self, initial_archive_path):
         """
@@ -171,6 +227,7 @@ class ArchiveExtractor:
         initial_dest_path = os.path.join(self.destination_root, os.path.basename(cleaned_name_archive))
         initial_dest_path = self._get_unique_path(initial_dest_path)
         shutil.copy(initial_archive_path, initial_dest_path)
+        self.root_archive_path = initial_dest_path
 
         self.extract_recursively(self.destination_root)
         self.logger_run.info("Extraction process finished.")
@@ -201,8 +258,14 @@ if __name__ == "__main__":
         help="The directory where the content will be extracted."
     )
 
+    parser.add_argument(
+        "-p", "--password",
+        required=False,
+        default=None,
+        help="Optional password for encrypted archives."
+    )
+
     args = parser.parse_args()
 
-    # Fixed: passed the logger to the class initialization
-    extractor = ArchiveExtractor(destination_root=args.destination, logger=main_logger)
+    extractor = ArchiveExtractor(destination_root=args.destination, logger=main_logger, password=args.password)
     extractor.run(initial_archive_path=args.archive)

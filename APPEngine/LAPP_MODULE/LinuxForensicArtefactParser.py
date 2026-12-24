@@ -59,7 +59,8 @@ class LinuxForensicArtefactParser:
             return archive_path
 
         try:
-            extractor = ArchiveExtractor(str(self.ctx.extracted_main_dir), self.logger)
+            password = (self.ctx.artefact_config or {}).get("archive_password") or None
+            extractor = ArchiveExtractor(str(self.ctx.extracted_main_dir), self.logger, password=password)
             self.logger.info("[EXTRACTING] archives", header="START")
             self.logger.info(f"[EXTRACTING] Got Archive {archive_path}", header="INFO")
             extractor.run(str(archive_path))
@@ -130,6 +131,9 @@ def parse_args():
     argument_parser.add_argument(
         "-m", "--machine_name", action="store", required=False, dest="machine_name", default="", help="machine name"
     )
+    argument_parser.add_argument(
+        "-p", "--password", action="store", required=False, dest="password", default=None, help="archive password"
+    )
     return argument_parser
 
 
@@ -140,12 +144,14 @@ if __name__ == "__main__":
     start_time = time.time()
     print(f"Started at {datetime.now().strftime('%m/%d/%Y, %H:%M:%S')}")
 
+    artefact_cfg = {"archive_password": args.password} if args.password else None
     app = LinuxForensicArtefactParser(
         path_to_archive=args.archive,
         output_directory=args.output_dir,
         case_name=args.case_name,
         machine_name=args.machine_name,
         separator=args.separator,
+        artefact_config=artefact_cfg,
     )
     app.do()
     print(f"Finished in {time.time() - start_time:.2f}s")

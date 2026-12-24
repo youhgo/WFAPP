@@ -37,9 +37,8 @@ if ! command -v docker &> /dev/null; then
         exit 1
     fi
 
-    read -p "Would you like to install Docker and Docker Compose for Ubuntu/Debian? (y/n) " -n 1 -r
-    echo ""
-    if [[ $REPLY =~ ^[Yy]$ ]]; then
+    read -p "Would you like to install Docker and Docker Compose for Ubuntu/Debian? (y/n) " -r
+    if [[ $REPLY =~ ^[Yy]([Ee][Ss])?$ ]]; then
         echo -e "${GREEN}[+] Installing Docker...${NC}"
         sudo apt-get update
         sudo apt-get install -y ca-certificates curl
@@ -115,17 +114,15 @@ BULK_HOST_PATH=$(realpath -m "$BULK_HOST_PATH" 2>/dev/null || echo "$BULK_HOST_P
 read -p "Enter number of parallel workers (Default: 1): " WORKER_COUNT_INPUT
 WORKER_COUNT=${WORKER_COUNT_INPUT:-1}
 
-read -p "Install/enable Vector SIEM shipper (wapp_vector)? Choose 'n' if not using Wazuh/ELK (Y/n): " -n 1 -r INSTALL_VECTOR_REPLY
-echo ""
-if [[ $INSTALL_VECTOR_REPLY =~ ^[Nn]$ ]]; then
+read -p "Install/enable Vector SIEM shipper (wapp_vector)? Choose 'n' if not using Wazuh/ELK (Y/n): " -r INSTALL_VECTOR_REPLY
+if [[ $INSTALL_VECTOR_REPLY =~ ^[Nn]([Oo][Nn]?)?$ ]]; then
     ENABLE_VECTOR=false
 else
     ENABLE_VECTOR=true
 fi
 
-read -p "Install/enable embedded DFIR AI Engine container (wapp_ai)? Choose 'n' if externalized on another machine (Y/n): " -n 1 -r INSTALL_AI_REPLY
-echo ""
-if [[ $INSTALL_AI_REPLY =~ ^[Nn]$ ]]; then
+read -p "Install/enable embedded DFIR AI Engine container (wapp_ai)? Choose 'n' if externalized on another machine (Y/n): " -r INSTALL_AI_REPLY
+if [[ $INSTALL_AI_REPLY =~ ^[Nn]([Oo][Nn]?)?$ ]]; then
     ENABLE_AI_ENGINE=false
 else
     ENABLE_AI_ENGINE=true
@@ -157,9 +154,8 @@ update_env "WORKER_COUNT" "$WORKER_COUNT"
 ACTIVE_PROFILES=()
 if [ "$ENABLE_VECTOR" = true ]; then
     ACTIVE_PROFILES+=("vector")
-    read -p "Configure Wazuh Indexer endpoint for Vector now? (y/N): " -n 1 -r CONFIG_WAZUH_REPLY
-    echo ""
-    if [[ $CONFIG_WAZUH_REPLY =~ ^[Yy]$ ]]; then
+    read -p "Configure Wazuh Indexer endpoint for Vector now? (y/N): " -r CONFIG_WAZUH_REPLY
+    if [[ $CONFIG_WAZUH_REPLY =~ ^[Yy]([Ee][Ss])?$ ]]; then
         read -p "  WAZUH_HOST (default: https://wazuh.indexer): " WAZUH_HOST_INPUT
         read -p "  WAZUH_PORT (default: 9200): " WAZUH_PORT_INPUT
         read -p "  WAZUH_USER (default: admin): " WAZUH_USER_INPUT
@@ -176,9 +172,8 @@ fi
 
 if [ "$ENABLE_AI_ENGINE" = true ]; then
     ACTIVE_PROFILES+=("ai")
-    read -p "Configure LLM endpoint for AI Engine now? (y/N): " -n 1 -r CONFIG_LLM_REPLY
-    echo ""
-    if [[ $CONFIG_LLM_REPLY =~ ^[Yy]$ ]]; then
+    read -p "Configure LLM endpoint for AI Engine now? (y/N): " -r CONFIG_LLM_REPLY
+    if [[ $CONFIG_LLM_REPLY =~ ^[Yy]([Ee][Ss])?$ ]]; then
         read -p "  LLM_BASE_URL (e.g. http://host.docker.internal:11434/v1): " LLM_URL_INPUT
         read -p "  LLM_MODEL (e.g. qwen2.5:32b): " LLM_MODEL_INPUT
         read -p "  LLM_FAST_MODEL (optional, defaults to LLM_MODEL): " LLM_FAST_INPUT
@@ -199,9 +194,12 @@ export COMPOSE_PROFILES="$PROFILES_CSV"
 update_env "UID" "$TARGET_UID"
 update_env "GID" "$TARGET_GID"
 
-# Fix volume permissions for containers running with TARGET_UID:TARGET_GID
+# Fix volume & .env permissions for containers and non-root CLI usage
 chown -R "$TARGET_UID:$TARGET_GID" "$SHARED_PATH" "$BULK_HOST_PATH" api/db 2>/dev/null || true
 chmod -R 775 "$SHARED_PATH" "$BULK_HOST_PATH" api/db 2>/dev/null || true
+chmod -R a+rX AIEngine APPEngine dependencies 2>/dev/null || true
+chown "$TARGET_UID:$TARGET_GID" .env 2>/dev/null || true
+chmod 640 .env 2>/dev/null || true
 
 # Generate a random SECRET_KEY if it's default or missing
 if grep -q 'SECRET_KEY="very long random string"' .env || ! grep -q "^SECRET_KEY=" .env; then
@@ -225,8 +223,16 @@ fi
 
 update_env "WAPP_ADMIN_USER" "\"$ADMIN_USER\""
 update_env "WAPP_ADMIN_PASSWORD" "\"$ADMIN_PASS\""
+chown "$TARGET_UID:$TARGET_GID" .env 2>/dev/null || true
+chmod 640 .env 2>/dev/null || true
 
 echo -e "${GREEN}[+] Configuration saved to .env${NC}"
+
+# Helper to check if an image exists locally in Docker
+image_exists_locally() {
+    local img="$1"
+    docker image inspect "$img" &>/dev/null || { [[ "$img" != *":"* ]] && docker image inspect "${img}:latest" &>/dev/null; }
+}
 
 # 3. Load Images and Start Containers
 if [ "$OFFLINE_MODE" = true ]; then
@@ -234,6 +240,31 @@ if [ "$OFFLINE_MODE" = true ]; then
     echo -e "[+] Loading Docker images from ${OFFLINE_IMAGE_FILE}..."
     docker load -i "$OFFLINE_IMAGE_FILE"
     echo -e "${GREEN}[+] Images loaded successfully.${NC}"
+
+    # Ensure optional profile images are actually present in the offline bundle
+    VERIFIED_PROFILES=()
+    if [ "$ENABLE_VECTOR" = true ]; then
+        if image_exists_locally "timberio/vector:latest-alpine"; then
+            VERIFIED_PROFILES+=("vector")
+        else
+            echo -e "${YELLOW}[!] 'timberio/vector:latest-alpine' was not found in ${OFFLINE_IMAGE_FILE}. Disabling 'vector' profile for offline startup.${NC}"
+            ENABLE_VECTOR=false
+        fi
+    fi
+    if [ "$ENABLE_AI_ENGINE" = true ]; then
+        if image_exists_locally "wapp-ai" && [ -d AIEngine ]; then
+            VERIFIED_PROFILES+=("ai")
+        else
+            echo -e "${YELLOW}[!] 'wapp-ai' image or ./AIEngine directory was not found in offline package. Disabling 'ai' profile for offline startup.${NC}"
+            ENABLE_AI_ENGINE=false
+        fi
+    fi
+    PROFILES_CSV=$(IFS=','; echo "${VERIFIED_PROFILES[*]}")
+    update_env "COMPOSE_PROFILES" "\"$PROFILES_CSV\""
+    chown "$TARGET_UID:$TARGET_GID" .env 2>/dev/null || true
+    chmod 640 .env 2>/dev/null || true
+    export COMPOSE_PROFILES="$PROFILES_CSV"
+
     echo -e "[+] Starting containers (offline mode)..."
     $COMPOSE_CMD up -d
 else
@@ -263,7 +294,10 @@ else
     echo -e "Vector SIEM Shipper:         ${YELLOW}Disabled${NC}"
 fi
 if [ "$ENABLE_AI_ENGINE" = true ]; then
+    CFG_LLM_URL=$(grep -E '^LLM_BASE_URL=' .env | head -n1 | cut -d= -f2- | tr -d '"')
+    CFG_LLM_MODEL=$(grep -E '^LLM_MODEL=' .env | head -n1 | cut -d= -f2- | tr -d '"')
     echo -e "Embedded AI Engine:          ${GREEN}Enabled (wapp_ai)${NC}"
+    echo -e "  LLM Endpoint / Model:      ${YELLOW}${CFG_LLM_URL:-unset}${NC} (${YELLOW}${CFG_LLM_MODEL:-unset}${NC})"
 else
     echo -e "Embedded AI Engine:          ${YELLOW}Disabled / Externalized${NC}"
 fi

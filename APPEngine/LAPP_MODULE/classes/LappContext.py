@@ -83,16 +83,22 @@ class LappContext:
             d.mkdir(parents=True, exist_ok=True)
 
     def _load_config(self, custom_config, file_path, default_config, log_header):
-        if custom_config and isinstance(custom_config, dict):
-            self.logger.info(f"{log_header} Custom config loaded", header="INFO")
-            return custom_config
+        base_config = default_config
         try:
             with open(file_path, "r", encoding="utf-8") as f:
                 self.logger.info(f"{log_header} Loading config from {file_path}", header="INFO")
-                return json.load(f)
+                base_config = json.load(f)
         except Exception:
             self.logger.warning(f"{log_header} Error loading config from {file_path}, using embedded fallback", header="WARNING")
-            return default_config
+
+        if custom_config and isinstance(custom_config, dict):
+            self.logger.info(f"{log_header} Custom config loaded", header="INFO")
+            if isinstance(base_config, dict):
+                merged = dict(base_config)
+                merged.update(custom_config)
+                return merged
+            return custom_config
+        return base_config
 
     def _get_default_artefact_config(self):
         return {
