@@ -37,6 +37,7 @@ _BULK_STEMS = {
     "ogre_hive",
     "ogre_usninfo",
     "usnjrnl_kape",
+    "iis_access",
     "uac_bodyfile",
     "uac_syslog",
     "uac_journald",
@@ -285,6 +286,10 @@ class _SummaryAccumulator:
             img = (rec.get("Image Path") or "").lower()
             if img and "microsoft" not in img and "windows\\system32" not in img and len(self.highlights["notable_autoruns"]) < 30:
                 self.highlights["notable_autoruns"].append(rec)
+        elif stem == "iis_suspicious" and len(self.highlights["iis_suspicious"]) < 40:
+            self.highlights["iis_suspicious"].append(rec)
+        elif stem == "textlogs_hosts" and len(self.highlights["hosts_entries"]) < 30:
+            self.highlights["hosts_entries"].append(rec)
         elif stem in ("tcpvcon_parsed", "netstat_parsed"):
             state = (rec.get("State") or "").upper()
             if state in ("LISTENING", "ESTABLISHED", "LISTEN") and len(self.network["listening_or_active"]) < 40:

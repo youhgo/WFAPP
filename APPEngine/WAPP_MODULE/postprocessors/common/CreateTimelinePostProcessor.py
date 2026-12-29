@@ -97,7 +97,7 @@ class CreateTimelinePostProcessor(BasePostProcessor):
                 writer = csv.writer(tmp_f, delimiter=sep)
 
                 for file_path in sorted(self.context.result_parsed_dir.rglob("*.csv")):
-                    if file_path.name in ("small_timeline.csv", "small_timeline.tmp.csv", "small_timeline.sorted.tmp"):
+                    if file_path.name in ("small_timeline.csv", "small_timeline.tmp.csv", "small_timeline.sorted.tmp", "iis_access.csv"):
                         continue
 
                     artifact_type = file_path.stem

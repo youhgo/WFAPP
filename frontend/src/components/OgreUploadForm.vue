@@ -287,7 +287,7 @@ const visibleCategories = [
 
 const MANDATORY_MODULES = ['extract', 'ogre_preprocessor', 'ogre_generic']
 const EXPORT_MODULES = ['wazuh', 'elk']
-const STANDALONE_MODULES = ['process', 'network', 'system_info', 'scripts', 'forensic_extras']
+const STANDALONE_MODULES = ['process', 'network', 'system_info', 'scripts', 'forensic_extras', 'iis_logs', 'text_logs']
 const DEFAULT_DISABLED = ['restore', 'rename_from_orc', 'elk']
 
 const MODULE_META = {
@@ -375,6 +375,16 @@ const MODULE_META = {
     label: 'Custom Scripts Outputs',
     badge: 'Complementary',
     description: 'Processes additional custom collector script outputs included in the archive.'
+  },
+  iis_logs: {
+    label: 'IIS & Web Logs (u_ex*, HTTPERR)',
+    badge: 'Complementary · Recommended',
+    description: 'Parses Microsoft IIS W3C logs (u_ex*.log), HTTPERR, and iis.log (deduplicating ORC shortnames) into iis_access.csv, iis_suspicious.csv, iis_summary.csv, iis_httperr.csv, and iis_setup.csv.'
+  },
+  text_logs: {
+    label: 'Windows TextLogs (SetupAPI, NetSetup, SCCM...)',
+    badge: 'Complementary · Recommended',
+    description: 'Parses Windows text logs from DFIR-ORC TextLogs/ and KAPE: setupapi (USB/drivers), NetSetup.LOG, scesetup.log, PFRO.log, pfirewall.log, netlogon.log, SCCM CMTrace, CBS.log, DHCP, and hosts.'
   },
   ogre_timeline: {
     label: 'Full Timeline (DFIR-Ogre)',

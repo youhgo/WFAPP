@@ -71,6 +71,8 @@ All files use pipe-delimited (`|`) CSV format for fast `ripgrep` (`rg`) searches
 | `ogre_systeminfo.csv` | `ogre_systeminfo` | Ogre-extracted system configuration metadata |
 | `process1_parsed.csv`, `process2_parsed.csv`, `autoruns_sysinternals_parsed.csv`, `listdlls_parsed.csv`, `handles_parsed.csv`, `psservice_parsed.csv`, `netstat_parsed.csv`, `tcpvcon_parsed.csv`, `systeminfo.txt` | `process`, `network`, `system_info` | Complementary standalone parsers for raw DFIR-ORC / Sysinternals outputs |
 | `usnjrnl_kape.csv`, `powershell_console_history.csv`, `windefender_logs.csv`, `scheduled_tasks_xml.csv`, `wmi_eventconsumer_parsed.csv`, `ad_computers.csv` | `forensic_extras` | KAPE raw `$Extend/$J`, PowerShell ConsoleHost history, Windows Defender `MPLog`/`MPDetection`, Task XMLs, ORC WMI EventConsumer & AD computers |
+| `iis_access.csv`, `iis_suspicious.csv`, `iis_summary.csv`, `iis_httperr.csv`, `iis_setup.csv` | `iis_logs` | IIS W3C web access logs (deduplicated by FRN with site resolution), web-attack/webshell detections, per-site summary, HTTPERR, and IIS setup log |
+| `textlogs_setupapi.csv`, `textlogs_netsetup.csv`, `textlogs_scesetup.csv`, `textlogs_pfro.csv`, `textlogs_firewall.csv`, `textlogs_netlogon.csv`, `textlogs_sccm.csv`, `textlogs_cbs.csv`, `textlogs_dhcp.csv`, `textlogs_hosts.csv` | `text_logs` | Windows text logs from `TextLogs/` & KAPE (`setupapi`, `NetSetup.LOG`, `scesetup.log`, `PFRO.log`, `pfirewall.log`, `netlogon.log`, SCCM CMTrace, high-signal `CBS.log`, DHCP, `hosts`) |
 
 ---
 

@@ -25,6 +25,9 @@ class CleanDuplicatesPostProcessor(BasePostProcessor):
             for file in Path(dir_to_clean).rglob("*"):
                 if not file.is_file() or file.name.endswith(".tmp"):
                     continue
+                # Preserve exact request frequency in IIS access logs and avoid high RAM sets on >100 MB bulk CSVs
+                if file.name == "iis_access.csv" or file.stat().st_size > 100 * 1024 * 1024:
+                    continue
                 tmp_file = file.with_name(file.name + ".dedup.tmp")
                 seen_hashes = set()
                 try:

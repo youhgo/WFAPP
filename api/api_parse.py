@@ -128,6 +128,7 @@ def _sanitize_upload_content(content, is_ogre_mode):
             allowed_ogre = [
                 "wazuh", "elk", "extract", "rename_from_orc", "restore",
                 "process", "network", "system_info", "scripts", "forensic_extras",
+                "iis_logs", "text_logs",
                 "clean_duplicates", "create_timeline", "ogre_timeline", "ai_export"
             ]
             for k in list(content["parser_config"].keys()):
